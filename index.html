@@ -362,8 +362,9 @@ function tripsDlg(){
       <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`}
   openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="acts"><button type="button" class="ghost" data-act="reload" style="margin-right:auto">Reload app</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
-  if(!confirm('Delete the whole trip "'+t.name+'"? All its places, route and expenses will be removed. This cannot be undone.'))return;
-  if(t.live)unwatch();S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')}
+  ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
+  if(t.live)unwatch();S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
+function ask(title,msg,okLabel,fn){openDlg(`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok" style="background:#d4281c;border-color:#d4281c">${esc(okLabel)}</button></div>`,()=>{fn()})}
 function guessCur(){try{const r=(new Intl.Locale(navigator.language).maximize().region)||'';return{IN:'INR',GB:'GBP',US:'USD',CA:'CAD',AU:'AUD',AE:'AED',JP:'JPY',DE:'EUR',FR:'EUR',ES:'EUR',IT:'EUR',NL:'EUR',IE:'EUR',SG:'SGD'}[r]||'USD'}catch(e){return'USD'}}
 function expDlg(e,stopId,cat){const t=trip();const isNew=!e;
   const s=stopId?t.stops.find(x=>x.id===stopId):null;
@@ -498,7 +499,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     quick:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop,b.dataset.cat)},
     newTrip:()=>tripDlg(),trips:tripsDlg,reload:()=>location.replace(location.pathname+'?v='+Date.now()),addExp:()=>expDlg(),expLive:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop)},summary:()=>summary(t),import:()=>{dlg.open&&dlg.close();$('#fileTL').click()},addPlace:()=>placeDlg(),names:lookupNames,
     expStop:()=>expDlg(null,sid),
-    delStop:()=>{if(!confirm('Delete this place and its expenses?'))return;t.stops=t.stops.filter(x=>x.id!==sid);t.exp=t.exp.filter(x=>x.stop!==sid);openStop=null;save();render()},
+    delStop:()=>ask('Delete this place?','The place and any expenses logged there will be removed.','Delete place',()=>{t.stops=t.stops.filter(x=>x.id!==sid);t.exp=t.exp.filter(x=>x.stop!==sid);openStop=null;save();render()}),
     editExp:()=>{const id=b.closest('[data-exp]').dataset.exp;expDlg(t.exp.find(x=>x.id===id))},
     delExp:()=>{const id=form.dataset.exp;t.exp=t.exp.filter(x=>x.id!==id);dlg.close();save();render()},
     csv:()=>download(t.name.replace(/\W+/g,'-')+'-expenses.csv',csv(),'text/csv'),
@@ -506,7 +507,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     backup:()=>download('mytrip-backup-'+todayStr()+'.json',JSON.stringify(S),'application/json'),
     copyBackup:()=>navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
     restore:()=>$('#fileBK').click(),
-    clearPath:()=>{if(confirm('Remove the imported route line for this trip? Places and expenses stay.')){t.path=[];save();dlg.close();render()}},
+    clearPath:()=>ask('Clear the route line?','The route line for this trip will be removed. Places and expenses stay.','Clear route',()=>{t.path=[];save();render()}),
     delTrip:()=>delTrip(t.id),delTripId:()=>delTrip(b.dataset.id),
     editTripId:()=>{const x=S.trips.find(y=>y.id===b.dataset.id);x&&tripDlg(x)},
     focusPl:()=>{if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
