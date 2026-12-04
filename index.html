@@ -83,6 +83,9 @@ header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:A
 dialog.half{max-height:64vh}
 .pl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.pl .num{width:26px;height:26px;font-size:12px}
 #lock{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:24px}.lockf{width:min(360px,100%)}.lockf h1{font-size:40px;margin-bottom:8px;color:var(--acc)}#pin{font-size:24px;text-align:center;letter-spacing:.3em;margin-top:12px}
+#print{display:none}
+.rep{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}.rep th,.rep td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.rep .r{text-align:right;white-space:nowrap}.rep thead th{font-size:13px;color:var(--mut)}
+@media print{body>*:not(#print){display:none!important}#print{display:block;padding:24px;color:#000}#print .stat b{font-size:24px!important}}
 .bbar button.go{background:var(--sky);border-color:var(--sky);color:#fff}
 dialog{border:0;border-radius:20px 20px 0 0;padding:20px 18px;padding-bottom:max(20px,env(safe-area-inset-bottom));width:100%;max-width:100%;margin:auto 0 0;max-height:92vh;overflow-y:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(10,12,15,.45)}
@@ -134,6 +137,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
   </div>
 </div>
 <nav class="bbar" id="bbar" aria-label="Trip actions"></nav>
+<div id="print"></div>
 
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <input type="file" id="fileTL" accept=".json,application/json" multiple hidden>
@@ -143,7 +147,10 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script>
 {
 const KEY='myTrip.v1';
-const CATS=['Fuel','Food','Drinks','Transport','Stay','Tickets','Shopping','Other'];
+const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
+const PURP={personal:'Personal',business:'Business',medical:'Medical',charity:'Charity'};
+const RATES={2025:{business:.70,medical:.21,charity:.14},2026:{business:.725,medical:.205,charity:.14}};
+const rateFor=(y,p)=>((S.rates||{})[y]||{})[p]??(RATES[y]||RATES[2026])[p]??0;
 const NAV={google:'Google Maps',waze:'Waze',apple:'Apple Maps',none:'No navigation app'};
 const MODES={car:['Car','#ff5a1f',null],flight:['Flight','#2b7de9','10 8'],train:['Train','#7c3aed',null],bus:['Bus','#d97706',null],ship:['Ship','#0891b2','3 9'],walk:['Walk','#16a34a','1 8'],bike:['Bike','#db2777',null],other:['Other','#6b7280',null]};
 const ROAD=new Set(['car','walk','bike','bus']);
@@ -165,7 +172,9 @@ async function encSave(){const iv=crypto.getRandomValues(new Uint8Array(12));con
   localStorage.setItem(KEY,JSON.stringify({enc:1,salt:CK.salt,iv:b64(iv),ct:b64(ct)}))}
 async function unlock(pin){const key=await deriveKey(pin,ub64(ENC.salt));const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(ENC.iv)},key,ub64(ENC.ct));
   S=JSON.parse(new TextDecoder().decode(pt));CK={key,salt:ENC.salt};ENC=null}
-async function setPin(pin){if(!pin){CK=null;save();return}const salt=crypto.getRandomValues(new Uint8Array(16));CK={key:await deriveKey(pin,salt),salt:b64(salt)};await encSave()}
+async function setPin(pin){const ids=S.trips.flatMap(t=>t.exp.filter(e=>e.rc).map(e=>e.id));const blobs={};for(const id of ids){try{blobs[id]=await getRc(id)}catch(e){}}
+  await setPin0(pin);for(const id in blobs)if(blobs[id])await putRc(id,blobs[id])}
+async function setPin0(pin){if(!pin){CK=null;save();return}const salt=crypto.getRandomValues(new Uint8Array(16));CK={key:await deriveKey(pin,salt),salt:b64(salt)};await encSave()}
 let tab='stops',dayF='all',openStop=null,picking=null;
 const trip=()=>S.trips.find(t=>t.id===S.cur);
 const U=()=>S.units||'mi';const V=()=>S.veh||{};
@@ -350,7 +359,7 @@ function moneyHTML(t,days){
   if(dayF==='all'){const eh=econHTML(t);if(eh)h+=`<div class="day"><h3>Distance and fuel: ${fmtD(distOf(t).v)}</h3></div>`+eh}
   h+=`<div class="day"><h3>All entries</h3></div>`;
   for(const d of days){const de=ex.filter(e=>e.day===d);if(!de.length)continue;h+=`<div class="note" style="margin-top:10px">${esc(dayName(d))}</div>`+de.map(expRow).join('')}
-  h+=`<div class="row" style="margin-top:16px"><button class="pri" data-act="summary">Trip summary</button><button data-act="csv">Download CSV</button><button data-act="copycsv">Copy as CSV</button></div>`;
+  h+=`<div class="row" style="margin-top:16px"><button class="pri" data-act="summary">Trip summary</button><button data-act="report">Mileage report</button><button data-act="csv">Download CSV</button><button data-act="copycsv">Copy as CSV</button></div>`;
   return h;
 }
 function helpHTML(){return`<div style="padding-top:12px"><h3>Get your Google Maps Timeline file</h3>
@@ -367,7 +376,7 @@ function openDlg(html,ok,cls){form.innerHTML=html;onOK=ok;dlg.className=cls||'';
 form.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.value==='ok'&&onOK){e.preventDefault();if(onOK(new FormData(form),b)!==false)dlg.close()}});
 const F=(n,l,v,type='text',x='')=>`<label for="f_${n}">${l}</label><input id="f_${n}" name="${n}" type="${type}" value="${esc(v)}" ${x}>`;
 function tripDlg(t){const isNew=!t;t=t||{name:'',start:todayStr(),end:todayStr(),cur:guessCur(),minMin:5};
-  openDlg(`<h2>${isNew?'New trip':'Edit trip'}</h2>${F('name','Trip name',t.name,'text','required placeholder="e.g. Coastal road trip"')}<div class="two"><div>${F('start','First day',t.start,'date','required')}</div><div>${F('end','Last day',t.end,'date','required')}</div></div><label for="f_tmode">Main way of travel</label><select id="f_tmode" name="tmode">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${k===(t.mode||'car')?' selected':''}>${m[0]}</option>`).join('')}</select>
+  openDlg(`<h2>${isNew?'New trip':'Edit trip'}</h2>${F('name','Trip name',t.name,'text','required placeholder="e.g. Coastal road trip"')}<div class="two"><div>${F('start','First day',t.start,'date','required')}</div><div>${F('end','Last day',t.end,'date','required')}</div></div><div class="two"><div><label for="f_tmode">Main way of travel</label><select id="f_tmode" name="tmode">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${k===(t.mode||'car')?' selected':''}>${m[0]}</option>`).join('')}</select></div><div><label for="f_tpurp">Trip type</label><select id="f_tpurp" name="tpurp">${Object.entries(PURP).map(([k,v])=>`<option value="${k}"${k===(t.purpose||'personal')?' selected':''}>${v}</option>`).join('')}</select></div></div>
   <div class="two"><div>${F('cur','Currency code',t.cur,'text','maxlength="3" required')}</div><div>${F('minMin','Hide stops shorter than (min)',t.minMin??5,'number','min="0"')}</div></div>
   <details${isNew?'':' open'}><summary>Vehicle and units (all trips)</summary><div class="two"><div><label for="f_units">Distance</label><select id="f_units" name="units"><option value="mi"${U()==='mi'?' selected':''}>Miles, gallons, mpg</option><option value="km"${U()==='km'?' selected':''}>Kilometres, litres, km/L</option></select></div><div>${F('vname','Vehicle',V().name||'','text','placeholder="e.g. 2021 Honda CR-V"')}</div></div>
   <div class="two"><div>${F('rated','Rated economy ('+(U()==='mi'?'mpg':'km/L')+')',V().rated||'','number','step="0.1" min="0"')}</div><div>${F('price','Usual fuel price per '+(U()==='mi'?'gallon':'litre'),V().price||'','number','step="0.001" min="0"')}</div></div></details>
@@ -375,7 +384,7 @@ function tripDlg(t){const isNew=!t;t=t||{name:'',start:todayStr(),end:todayStr()
   ${isNew?'':`<details><summary>Backup and data</summary><div class="row"><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button><button type="button" data-act="copyBackup">Copy backup</button></div><div class="row" style="margin-top:8px"><button type="button" data-act="clearPath">Clear imported route</button><button type="button" data-act="delTrip">Delete this trip</button></div></details>`}
   <div class="acts">${isNew?'':`<button type="button" class="danger" data-act="delTripId" data-id="${esc(t.id)}" style="margin-right:auto">Delete whole trip</button>`}<button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${isNew?'Create trip':'Save'}</button></div>`,fd=>{
     const v=Object.fromEntries(fd);if(v.end<v.start){toast('Last day is before the first day');return false}
-    const o=isNew?{id:uid(),stops:[],path:[],exp:[]}:t;Object.assign(o,{mode:v.tmode||'car',name:v.name.trim()||'My trip',start:v.start,end:v.end,cur:v.cur.toUpperCase().trim()||'USD',minMin:+v.minMin||0});
+    const o=isNew?{id:uid(),stops:[],path:[],exp:[]}:t;Object.assign(o,{mode:v.tmode||'car',purpose:v.tpurp||'personal',name:v.name.trim()||'My trip',start:v.start,end:v.end,cur:v.cur.toUpperCase().trim()||'USD',minMin:+v.minMin||0});
     S.units=v.units;S.veh={name:v.vname.trim(),rated:+v.rated||0,price:+v.price||0};
     if(!isNew)o.odo=v.odoS||v.odoE?{start:+v.odoS||0,end:+v.odoE||0}:undefined;
     if(isNew){S.trips.push(o);S.cur=o.id}save();render(true)})}
@@ -385,28 +394,68 @@ function tripsDlg(mf){mf=mf||'all';const allM=new Set();S.trips.forEach(t=>modes
     const mo=dt.toLocaleDateString(undefined,{month:'long',year:'numeric'});if(mo!==mon){h+=`<div class="mon">${esc(mo)}</div>`;mon=mo}
     const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);const n=numberingCount(t);
     h+=`<div class="trow2" data-act="viewTrip" data-id="${esc(t.id)}" role="button" tabindex="0"><div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</span></div>
-      <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`}
-  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?'Passcode lock: on':'Set a passcode lock'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
+      <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${t.purpose&&t.purpose!=='personal'?`<b style="color:var(--sky)">${PURP[t.purpose]}</b> · `:''}${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`}
+  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="report">Mileage report for taxes</button></div><details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?'Passcode lock: on':'Set a passcode lock'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
   <div class="acts"><button type="button" class="ghost" data-act="reload" style="margin-right:auto">Reload app</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
-  if(t.live)unwatch();S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
+  if(t.live)unwatch();t.exp.forEach(e=>e.rc&&delRc(e.id));S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
 function ask(title,msg,okLabel,fn){openDlg(`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok" style="background:#d4281c;border-color:#d4281c">${esc(okLabel)}</button></div>`,()=>{fn()})}
+function repData(y){const trips=S.trips.filter(t=>!t.live&&(t.purpose||'personal')!=='personal'&&t.start.slice(0,4)===String(y)).sort((a,b)=>a.start<b.start?-1:1);
+  const rows=trips.map(t=>{const mi=distOf(t).drive;const p=t.purpose;const rate=rateFor(y,p);const ex=t.exp.filter(e=>e.cat==='Parking'||e.cat==='Tolls').reduce((a,e)=>a+ +e.amt,0);
+    return{t,date:t.start,name:t.name,p,mi,rate,ded:U()==='mi'?mi*rate:0,pt:ex,spent:t.exp.reduce((a,e)=>a+ +e.amt,0)}});
+  const sum=k=>rows.reduce((a,r)=>a+r[k],0);const byP={};rows.forEach(r=>{byP[r.p]=byP[r.p]||{mi:0,ded:0};byP[r.p].mi+=r.mi;byP[r.p].ded+=r.ded});
+  return{rows,byP,mi:sum('mi'),ded:sum('ded'),pt:sum('pt'),spent:sum('spent')}}
+function repCsv(y){const d=repData(y);const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  return['Date,Trip,Type,'+(U()==='mi'?'Miles':'Km')+',Rate,Deduction,Parking and tolls,All trip expenses',...d.rows.map(r=>[r.date,r.name,PURP[r.p],r.mi.toFixed(1),r.rate,r.ded.toFixed(2),r.pt.toFixed(2),r.spent.toFixed(2)].map(q).join(',')),['','Total','',d.mi.toFixed(1),'',d.ded.toFixed(2),d.pt.toFixed(2),d.spent.toFixed(2)].map(q).join(',')].join('\n')}
+function reportDlg(y){const years=[...new Set(S.trips.map(t=>+t.start.slice(0,4)))].sort((a,b)=>b-a);y=y||years[0]||new Date().getFullYear();const d=repData(y);const usd=x=>money(x,{cur:(S.trips[0]||{}).cur||'USD'});
+  const tbl=`<table class="rep"><thead><tr><th>Date</th><th>Trip</th><th>Type</th><th class="r">${U()==='mi'?'Miles':'Km'}</th><th class="r">Deduction</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${PURP[r.p]}</td><td class="r">${r.mi.toFixed(1)}</td><td class="r">${usd(r.ded)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td class="r"><b>${d.mi.toFixed(1)}</b></td><td class="r"><b>${usd(d.ded)}</b></td></tr></tfoot></table>`;
+  const sumH=`<div class="two" style="margin:12px 0"><div class="stat"><b style="font-size:30px">${fmtD(d.mi)}</b><span>business, medical and charity driving</span></div><div class="stat"><b style="font-size:30px">${usd(d.ded)}</b><span>mileage deduction</span></div></div>
+    ${Object.entries(d.byP).map(([p,v])=>`<div class="exp"><span>${PURP[p]}: ${fmtD(v.mi)} × ${(rateFor(y,p)*100).toFixed(1)}¢</span><span>${usd(v.ded)}</span></div>`).join('')}
+    ${d.pt?`<div class="exp"><span>Parking and tolls (deductible on top)</span><span>${usd(d.pt)}</span></div>`:''}`;
+  $('#print').innerHTML=`<h1>myTrip mileage log ${y}</h1>${sumH}${tbl}<p class="note">Rates: IRS standard mileage rates for ${y}. Distances are driving ${U()==='mi'?'miles':'km'} from the app (odometer readings when entered). Check with your tax adviser.</p>`;
+  openDlg(`<h2>Mileage report</h2>${years.length>1?`<div class="days" style="padding:8px 0;border:0">${years.map(v=>`<button type="button" class="${v===y?'on':''}" data-act="repYear" data-y="${v}">${v}</button>`).join('')}</div>`:''}
+  ${d.rows.length?sumH+tbl:`<p class="note" style="margin-top:12px">No Business, Medical or Charity trips in ${y} yet. Set a trip's type when you start it, or tap Edit on any trip.</p>`}
+  ${U()==='mi'?`<p class="note" style="margin-top:12px">Uses the IRS ${y in RATES?y:2026} standard rates: business ${(rateFor(y,'business')*100).toFixed(1)}¢, medical ${(rateFor(y,'medical')*100).toFixed(1)}¢, charity ${(rateFor(y,'charity')*100).toFixed(1)}¢ per mile. Only driving miles count, not flights or walks. This is a record to help with your taxes, not tax advice.</p>`:'<p class="note">Deductions use US mileage rates, so they are shown only when distance is set to miles.</p>'}
+  <div class="acts">${d.rows.length?'<button type="button" data-act="repPrint">Print or save PDF</button><button type="button" data-act="repCsv">Download CSV</button>':''}<button class="pri" value="cancel">Close</button></div>`);form.dataset.y=y}
 function guessCur(){try{const r=(new Intl.Locale(navigator.language).maximize().region)||'';return{IN:'INR',GB:'GBP',US:'USD',CA:'CAD',AU:'AUD',AE:'AED',JP:'JPY',DE:'EUR',FR:'EUR',ES:'EUR',IT:'EUR',NL:'EUR',IE:'EUR',SG:'SGD'}[r]||'USD'}catch(e){return'USD'}}
 function expDlg(e,stopId,cat){const t=trip();const isNew=!e;
   const s=stopId?t.stops.find(x=>x.id===stopId):null;
   e=e||{cat:cat||'Food',amt:'',note:'',day:s?s.s.slice(0,10):(dayF!=='all'?dayF:(t.start<=todayStr()&&todayStr()<=t.end?todayStr():t.start)),stop:stopId||''};
   const opts=t.stops.filter(x=>x.s.slice(0,10)===e.day||x.id===e.stop);
-  openDlg(`<h2>${isNew?'Add expense':'Edit expense'}</h2><div class="two"><div>${F('amt','Amount ('+esc(t.cur)+')',e.amt,'number','step="0.01" min="0" inputmode="decimal" required')}</div><div><label for="f_cat">Category</label><select id="f_cat" name="cat">${CATS.map(c=>`<option${c===e.cat?' selected':''}>${c}</option>`).join('')}</select></div></div>
+  const eid=isNew?uid():e.id;let pend=null;
+  openDlg(`<h2>${isNew?'Add expense':'Edit expense'}</h2><div class="row" style="margin-bottom:6px"><button type="button" data-act="scanRc">${e.rc?'Replace receipt photo':'Scan receipt'}</button>${e.rc?'<button type="button" class="ghost" data-act="viewRc">View receipt</button>':''}</div><div id="rcBox" class="note"></div><div class="two"><div>${F('amt','Amount ('+esc(t.cur)+')',e.amt,'number','step="0.01" min="0" inputmode="decimal" required')}</div><div><label for="f_cat">Category</label><select id="f_cat" name="cat">${CATS.map(c=>`<option${c===e.cat?' selected':''}>${c}</option>`).join('')}</select></div></div>
   ${F('qty',(U()==='mi'?'Gallons':'Litres')+' (fuel only, optional, for real fuel economy)',e.qty||'','number','step="0.001" min="0" inputmode="decimal"')}
   ${F('note','What was it?',e.note,'text','placeholder="e.g. Dinner, parking"')}${F('day','Day',e.day,'date','required')}
   <label for="f_stop">Place (optional)</label><select id="f_stop" name="stop"><option value="">Whole day, no place</option>${opts.map(x=>`<option value="${x.id}"${x.id===e.stop?' selected':''}>${esc(hm(x.s)+' '+(x.name||'Unnamed place'))}</option>`).join('')}</select>
   <div class="acts">${isNew?'':'<button type="button" data-act="delExp" class="ghost">Delete</button>'}<button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save</button></div>`,fd=>{
-    const v=Object.fromEntries(fd);const o=isNew?{id:uid()}:e;Object.assign(o,{amt:Math.round(parseFloat(v.amt)*100)/100||0,qty:v.cat==='Fuel'&&+v.qty>0?+v.qty:undefined,cat:v.cat,note:v.note.trim(),day:v.day,stop:v.stop||null});
+    const v=Object.fromEntries(fd);const o=isNew?{id:eid}:e;if(pend){o.rc=true;putRc(o.id,pend).catch(()=>toast('Could not save the receipt photo'))}Object.assign(o,{amt:Math.round(parseFloat(v.amt)*100)/100||0,qty:v.cat==='Fuel'&&+v.qty>0?+v.qty:undefined,cat:v.cat,note:v.note.trim(),day:v.day,stop:v.stop||null});
     if(o.stop){const st=t.stops.find(x=>x.id===o.stop);if(st&&st.s.slice(0,10)!==o.day)o.stop=null}
     if(isNew)t.exp.push(o);save();render()});
-  form.dataset.exp=isNew?'':e.id;
+  form.dataset.exp=isNew?'':e.id;form.dataset.eid=eid;
+  form._setRc=b=>{pend=b};
 }
+/* ---------- receipts: photo store (IndexedDB, encrypted when the lock is on) + on-device reading ---------- */
+function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('mytrip',1);r.onupgradeneeded=()=>r.result.createObjectStore('rc');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function putRc(id,blob){let v=await blob.arrayBuffer(),meta={type:blob.type};
+  if(CK){const iv=crypto.getRandomValues(new Uint8Array(12));v=await crypto.subtle.encrypt({name:'AES-GCM',iv},CK.key,v);meta.iv=b64(iv)}
+  const db=await idb();await new Promise((ok,no)=>{const tx=db.transaction('rc','readwrite');tx.objectStore('rc').put({v,meta},id);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}
+async function getRc(id){const db=await idb();const r=await new Promise((ok,no)=>{const q=db.transaction('rc').objectStore('rc').get(id);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});if(!r)return null;
+  let v=r.v;if(r.meta.iv){if(!CK)throw new Error('locked');v=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(r.meta.iv)},CK.key,v)}return new Blob([v],{type:r.meta.type||'image/jpeg'})}
+async function delRc(id){try{const db=await idb();db.transaction('rc','readwrite').objectStore('rc').delete(id)}catch(e){}}
+function shrink(file,max,q){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);c.toBlob(b=>b?ok(b):no(new Error('image')),'image/jpeg',q)};img.onerror=()=>no(new Error('image'));img.src=URL.createObjectURL(file)})}
+function loadScript(src){return new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.append(s)})}
+async function ocr(blob,progress){await loadScript(window.TESS_SRC||'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');
+  const w=await Tesseract.createWorker('eng',1,{...(window.TESS_OPTS||{}),logger:m=>{if(m.status==='recognizing text')progress(Math.round(m.progress*100))}});
+  try{return(await w.recognize(blob)).data.text}finally{w.terminate()}}
+function readReceipt(text){const lines=text.split(/\n/).map(l=>l.trim()).filter(Boolean);const num=l=>{const m=l.replace(/,/g,'').match(/\$?\s*(\d{1,5}\.\d{2})(?!\d)/g);return m?m.map(x=>parseFloat(x.replace(/[^\d.]/g,''))):[]};
+  let amt=null;for(const l of lines)if(/total|amount|balance|sale|due|paid|charge/i.test(l)&&!/sub\s*-?total|tax|change|saving/i.test(l)){const n=num(l);if(n.length)amt=n[n.length-1]}
+  if(amt==null){const all=lines.flatMap(num);if(all.length)amt=Math.max(...all)}
+  let qty=null;const T=text.replace(/,/g,'');const g=T.match(/(\d{1,3}\.\d{2,3})\s*(?:gal|gallons?|G\b)/i)||T.match(/gal(?:lons?)?\s*[:=]?\s*(\d{1,3}\.\d{2,3})/i)||T.match(/(\d{1,3}\.\d{2,3})\s*(?:L\b|litres?|liters?)/i);if(g)qty=parseFloat(g[1]);
+  const low=text.toLowerCase();const K=[['Fuel',/shell|chevron|exxon|mobil|\bbp\b|marathon|speedway|valero|sunoco|circle k|wawa|sheetz|citgo|phillips 66|conoco|texaco|quiktrip|racetrac|pump|unleaded|diesel|fuel|gallon/],['Parking',/parking|park\s*mobile|garage/],['Tolls',/toll|e-?zpass|sunpass|fastrak/],['Stay',/hotel|motel|\binn\b|suites|lodg|resort|airbnb/],['Drinks',/\bbar\b|pub|brew|beer|wine|liquor|tavern/],['Food',/restaurant|grill|cafe|coffee|starbucks|mcdonald|burger|pizza|taco|kitchen|diner|bakery|chicken|subway|wendy|chipotle|dunkin|food/],['Shopping',/walmart|target|store|market|mart/]];
+  const cat=(K.find(([,r])=>r.test(low))||[])[0]||null;const name=(lines.find(l=>/[a-z]{3,}/i.test(l))||'').replace(/[^\w&' .-]/g,'').slice(0,40).trim();
+  return{amt,qty,cat,name}}
 function placeDlg(pre){const t=trip();pre=pre||{};pre.addr=pre.addr||'';
   const day=dayF!=='all'?dayF:(t.start<=todayStr()&&todayStr()<=t.end?todayStr():t.start);
   openDlg(`<h2>Add a place</h2><label for="f_q">Search</label><div class="row"><input id="f_q" placeholder="Town, landmark, address" style="flex:1"><button type="button" data-act="search">Search</button></div><div class="res" id="res"></div>
@@ -463,13 +512,13 @@ async function stopHere(t,label){toast('Getting your location…');
   catch(e){toast(e.code===1?'Location is blocked. Allow location for this site in your browser settings.':'Could not get your location. Try again, or add the place by hand.');return null}}
 function startDlg(){
   const modeSel=(id,v)=>`<select id="${id}" name="mode">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${k===v?' selected':''}>${m[0]}</option>`).join('')}</select>`;
-  openDlg(`<h2>Start a trip</h2>${F('name','Trip name','','text','placeholder="e.g. Weekend drive" required')}<label for="f_mode">How are you travelling?</label>${modeSel('f_mode',S.lastMode||'car')}${F('dest','Where to? (optional)','','text','placeholder="Destination for navigation"')}
+  openDlg(`<h2>Start a trip</h2>${F('name','Trip name','','text','placeholder="e.g. Weekend drive" required')}<div class="two"><div><label for="f_mode">How are you travelling?</label>${modeSel('f_mode',S.lastMode||'car')}</div><div><label for="f_purp">Trip type</label><select id="f_purp" name="purp">${Object.entries(PURP).map(([k,v])=>`<option value="${k}"${k===(S.lastPurp||'personal')?' selected':''}>${v}</option>`).join('')}</select></div></div>${F('dest','Where to? (optional)','','text','placeholder="Destination for navigation"')}
   <label for="f_nav">Navigate with</label><select id="f_nav" name="nav">${Object.entries(NAV).map(([k,v])=>`<option value="${k}"${(S.nav||'google')===k?' selected':''}>${v}</option>`).join('')}</select>
   <div class="two"><div>${F('cur','Currency code',(trip()||{}).cur||guessCur(),'text','maxlength="3" required')}</div><div>${F('odoS','Odometer (optional)','','number','min="0" step="0.1"')}</div></div>
   <p class="note">Your starting point is saved now. Tap <b>Pause here</b> whenever you stop, and log spending as you go. Changing from car to flight, ship or anything else? Switch it on the recording card. Navigation opens only for car, bus, bike and walking.</p>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Start trip</button></div>`,fd=>{
-    const v=Object.fromEntries(fd);S.nav=v.nav;S.lastMode=v.mode;const d=todayStr();
-    const t={id:uid(),name:v.name.trim()||'Trip '+d,start:d,end:d,cur:v.cur.toUpperCase().trim()||'USD',minMin:0,stops:[],path:[],exp:[],mode:v.mode,live:{since:Date.now(),dest:v.dest.trim(),stop:null,mode:v.mode}};if(+v.odoS)t.odo={start:+v.odoS,end:0};t.began=Date.now();
+    const v=Object.fromEntries(fd);S.nav=v.nav;S.lastMode=v.mode;S.lastPurp=v.purp;const d=todayStr();
+    const t={id:uid(),name:v.name.trim()||'Trip '+d,start:d,end:d,cur:v.cur.toUpperCase().trim()||'USD',minMin:0,stops:[],path:[],exp:[],mode:v.mode,purpose:v.purp||'personal',live:{since:Date.now(),dest:v.dest.trim(),stop:null,mode:v.mode}};if(+v.odoS)t.odo={start:+v.odoS,end:0};t.began=Date.now();
     S.trips.push(t);S.cur=t.id;dayF='all';tab='stops';save();render(true);openNav(t);watch();
     stopHere(t,'Start').then(s=>{if(s){s.e=s.s;save();render()}})});
 }
@@ -528,9 +577,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     quick:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop,b.dataset.cat)},
     newTrip:()=>tripDlg(),trips:tripsDlg,reload:()=>location.replace(location.pathname+'?v='+Date.now()),addExp:()=>expDlg(),expLive:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop)},summary:()=>summary(t),import:()=>{dlg.open&&dlg.close();$('#fileTL').click()},addPlace:()=>placeDlg(),names:lookupNames,
     expStop:()=>expDlg(null,sid),
-    delStop:()=>ask('Delete this place?','The place and any expenses logged there will be removed.','Delete place',()=>{t.stops=t.stops.filter(x=>x.id!==sid);t.exp=t.exp.filter(x=>x.stop!==sid);openStop=null;save();render()}),
+    delStop:()=>ask('Delete this place?','The place and any expenses logged there will be removed.','Delete place',()=>{t.stops=t.stops.filter(x=>x.id!==sid);t.exp.forEach(x=>x.stop===sid&&x.rc&&delRc(x.id));t.exp=t.exp.filter(x=>x.stop!==sid);openStop=null;save();render()}),
     editExp:()=>{const id=b.closest('[data-exp]').dataset.exp;expDlg(t.exp.find(x=>x.id===id))},
-    delExp:()=>{const id=form.dataset.exp;t.exp=t.exp.filter(x=>x.id!==id);dlg.close();save();render()},
+    delExp:()=>{const id=form.dataset.exp;delRc(id);t.exp=t.exp.filter(x=>x.id!==id);dlg.close();save();render()},
     csv:()=>download(t.name.replace(/\W+/g,'-')+'-expenses.csv',csv(),'text/csv'),
     copycsv:()=>navigator.clipboard.writeText(csv()).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
     backup:()=>download('mytrip-backup-'+todayStr()+'.json',JSON.stringify(S),'application/json'),
@@ -549,6 +598,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     useLoc:async()=>{const v=curPlaceVals();toast('Getting your location…');try{const c=await here();const pre={...v,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),addr:''};try{const r=await osm(`reverse?lat=${pre.lat}&lon=${pre.lng}&zoom=18`);const a=r.address||{};pre.addr=r.display_name||'';if(!pre.name)pre.name=r.name||a.amenity||a.shop||a.road||a.town||a.city||''}catch(e){}placeDlg(pre)}catch(e){toast('Could not get your location. Allow location for this site, or search instead.')}},
     pinOff:()=>ask('Turn off the passcode lock?','Anyone using this phone will be able to open myTrip, and trips will be stored unencrypted.','Turn off lock',()=>{setPin('');toast('Passcode lock is off')}),
     pinSet:pinDlg,
+    scanRc:()=>{const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');
+      inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const box=$('#rcBox');box.textContent='Preparing photo…';
+        try{const keep=await shrink(f,1000,.6);form._setRc&&form._setRc(keep);const url=URL.createObjectURL(keep);
+          box.innerHTML=`<img src="${url}" alt="Receipt photo" style="max-height:120px;border-radius:8px;display:block;margin:6px 0"><span id="rcMsg">Reading receipt…</span>`;
+          const big=await shrink(f,1800,.85);const text=await ocr(big,pc=>{const m=$('#rcMsg');if(m)m.textContent='Reading receipt… '+pc+'%'});const r=readReceipt(text);
+          const set=(n,v)=>{const el=form.querySelector(`[name=${n}]`);if(el&&v!=null&&v!==''&&!el.value)el.value=v};
+          if(r.cat)form.querySelector('[name=cat]').value=r.cat;set('amt',r.amt);if(r.qty&&(r.cat||form.querySelector('[name=cat]').value)==='Fuel')set('qty',r.qty);set('note',r.name);
+          const m=$('#rcMsg');if(m)m.textContent=r.amt!=null?'Filled in from the receipt. Check the numbers before saving.':'Could not read the total. Type it in; the photo will still be saved.'}
+        catch(err){const m=$('#rcMsg')||box;m.textContent='Couldn’t read the receipt (no connection?). Type the amount in; the photo will still be saved.'}};inp.click()},
+    viewRc:async()=>{try{const bl=await getRc(form.dataset.eid);if(!bl)return toast('No receipt photo found on this phone');$('#rcBox').innerHTML=`<img src="${URL.createObjectURL(bl)}" alt="Receipt photo" style="width:100%;border-radius:8px;margin:6px 0">`}catch(e){toast('Could not open the receipt photo')}},
+    report:()=>reportDlg(),repYear:()=>reportDlg(+b.dataset.y),repPrint:()=>window.print(),
+    repCsv:()=>download('mytrip-mileage-'+form.dataset.y+'.csv',repCsv(+form.dataset.y),'text/csv'),
+    repCopy:()=>navigator.clipboard.writeText(repCsv(+form.dataset.y)).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
     pick:()=>{const v=curPlaceVals();dlg.close();document.body.classList.add('picking');toast('Tap the map where the place is');picking=p=>{placeDlg({...v,lat:p[0],lng:p[1]})}}
   })[a]?.();
 });
