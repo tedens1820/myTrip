@@ -1,1 +1,10 @@
 # myTrip
+
+A phone-first trip recorder. Open it at https://tedens1820.github.io/mytrip/ and add it to your home screen.
+
+- **Start a trip**: saves your starting point and opens Google Maps, Waze or Apple Maps.
+- **Pause here**: saves where you stopped; log fuel, food, drinks and other spending.
+- **Stop**: shows your places on one map, miles driven, fuel economy and spending by category.
+- **Import Timeline**: fill in the exact route from a Google Maps Timeline export.
+
+All trip data stays in your phone's browser. Use Settings › Download backup to keep a copy.

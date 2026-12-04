@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff5a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="myTrip">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>myTrip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: a calm travel logbook, practical first.
+   IDEA: a paper road map with the day's route traced in highlighter.
+   PICTURE: the live map with an orange route and numbered stop pins.
+   COLOUR/TYPE: white paper, charcoal ink, highlighter orange #ff5a1f, sky blue #2b7de9 support. Archivo + Inter.
+   LAYOUT: map fills the left (top on phones); a logbook panel of days, stops and money beside it. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#16181b,#eef0f2);--mut:light-dark(#646b73,#9aa3ad);--line:light-dark(#e4e7ea,#2a2f35);--card:light-dark(#f6f7f8,#1b1f24);--acc:#ff5a1f;--sky:#2b7de9}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:0 14px;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ghost{border-color:transparent;background:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+.app{display:block}
+#map{height:36vh;min-height:220px;background:var(--card);z-index:1}
+.side{display:flex;flex-direction:column}
+.top{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+header.bar{position:sticky;top:0;z-index:950;background:var(--bg);padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:Archivo,Inter,sans-serif;font-size:18px;background:transparent}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top select{flex:1;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.stat b{display:block;font:800 clamp(18px,2.2vw,24px)/1.1 Archivo,sans-serif;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mut)}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:61px;z-index:900;background:var(--bg)}
+.tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;background:none}
+.tabs button[aria-selected=true]{border-bottom-color:var(--acc)}
+.days{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line)}
+.days button{flex:none;min-height:36px;border-radius:99px;font-size:14px}
+.days button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pane{padding:4px 16px calc(120px + env(safe-area-inset-bottom))}
+.day{margin:18px 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.day h3{font-size:17px}.day small{color:var(--mut);white-space:nowrap}
+.stop{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.num{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:800 13px Archivo,sans-serif}
+.num.m{background:var(--sky)}
+.stop .nm{font-weight:600;overflow-wrap:anywhere}
+.stop .meta{font-size:13px;color:var(--mut)}
+.stop .amt{font-weight:600;white-space:nowrap;text-align:right}
+.det{grid-column:2/4;cursor:auto;padding-top:6px}
+.exp{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.exp span:last-child{white-space:nowrap}
+.exp button{min-height:28px;padding:0 8px;font-size:13px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--acc)}
+.bar span:last-child{white-space:nowrap;text-align:right;font-weight:600}
+.note{font-size:14px;color:var(--mut)}
+.empty{padding:28px 4px}
+.empty h2{font-size:clamp(28px,4vw,40px);margin-bottom:10px;text-wrap:balance}
+.bbar{position:fixed;left:0;right:0;bottom:0;z-index:960;display:flex;gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.bbar button{flex:1;min-height:54px;font-size:16px;padding:0 8px}.bbar button.pri{flex:1.6;font-size:17px}
+.bbar button.go{background:var(--sky);border-color:var(--sky);color:#fff}
+dialog{border:0;border-radius:20px 20px 0 0;padding:20px 18px;padding-bottom:max(20px,env(safe-area-inset-bottom));width:100%;max-width:100%;margin:auto 0 0;max-height:92vh;overflow-y:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,12,15,.45)}
+dialog h2{font-size:24px;margin-bottom:6px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.res button{display:block;width:100%;text-align:left;font-weight:500;margin-top:6px;min-height:40px;padding:6px 10px}
+.pin{width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;border:2px solid #fff;display:grid;place-items:center;font:800 12px Archivo,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.pin.m{background:var(--sky)}.pin.sel{transform:scale(1.35)}
+.picking #map{cursor:crosshair}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:2000;font-size:14px;max-width:90vw}
+.livebox{margin-top:12px;border-radius:14px;padding:12px;background:var(--acc);color:#fff}
+.livebox.paused{background:var(--sky)}
+.livebox b{font:800 20px/1.15 Archivo,sans-serif;display:block}
+.livebox .row{margin-top:10px}
+.livebox button{background:#fff;color:#16181b;border-color:#fff}
+.livebox button.out{background:transparent;color:#fff;border-color:rgba(255,255,255,.7)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.quick button{flex:none;min-height:38px;font-size:14px;background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.5)}
+.startbig{width:100%;margin-top:12px;min-height:56px;font-size:18px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff;margin-right:6px}
+@media(prefers-reduced-motion:no-preference){.dot{animation:bl 1.4s infinite}@keyframes bl{50%{opacity:.25}}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
+@media(min-width:900px){
+ .app{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:100vh}
+ #map{height:100vh}.side{height:100vh;overflow-y:auto;border-left:1px solid var(--line)}
+ header.bar,.tabs{top:0}.tabs{top:57px}
+ .bbar{left:auto;width:440px}
+ dialog{width:min(460px,94vw);margin:auto;border-radius:16px}
+}
+@media(prefers-reduced-motion:no-preference){.pin{transition:transform .2s}}
+</style>
+</head>
+<body>
+<header class="bar"><select id="tripSel" aria-label="Choose trip"></select><button id="tripEdit">Settings</button></header>
+<div class="app">
+  <div id="map" role="region" aria-label="Trip map"></div>
+  <div class="side">
+    <div class="top">
+      <div id="live"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="stops" aria-selected="true">Places</button>
+      <button role="tab" data-tab="money" aria-selected="false">Expenses</button>
+      <button role="tab" data-tab="help" aria-selected="false">Import help</button>
+    </div>
+    <div class="days" id="days"></div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+<nav class="bbar" id="bbar" aria-label="Trip actions"></nav>
+
+<dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
+<input type="file" id="fileTL" accept=".json,application/json" multiple hidden>
+<input type="file" id="fileBK" accept=".json,application/json" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const KEY='myTrip.v1';
+const CATS=['Fuel','Food','Drinks','Transport','Stay','Tickets','Shopping','Other'];
+const NAV={google:'Google Maps',waze:'Waze',apple:'Apple Maps'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const pad=n=>String(n).padStart(2,'0');
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+let S={trips:[],cur:null};
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+let tab='stops',dayF='all',openStop=null,picking=null;
+const trip=()=>S.trips.find(t=>t.id===S.cur);
+const U=()=>S.units||'mi';const V=()=>S.veh||{};
+const distOf=t=>(t.odo&&t.odo.end>t.odo.start)?{v:t.odo.end-t.odo.start,odo:true}:{v:t.path.reduce((a,p,i)=>i&&(p[2]-t.path[i-1][2]<3*3600e3)?a+km(t.path[i-1],p):a,0)/(U()==='mi'?1.609344:1),odo:false};
+const fmtD=v=>Math.round(v).toLocaleString()+' '+U();
+function econ(t){const d=distOf(t).v;const fuel=t.exp.filter(e=>e.cat==='Fuel');const cost=fuel.reduce((a,e)=>a+ +e.amt,0);const qty=fuel.reduce((a,e)=>a+(+e.qty||0),0);
+  const priced=fuel.filter(e=>+e.qty>0);const price=priced.length?priced.reduce((a,e)=>a+ +e.amt,0)/priced.reduce((a,e)=>a+ +e.qty,0):(+V().price||0);
+  const rated=+V().rated||0;const fu=U()==='mi'?'gal':'L';
+  const o={d,cost,qty,price,rated,fu,unit:U()==='mi'?'mpg':'km/L'};
+  if(qty>0&&d>0)o.actual=d/qty;
+  if(rated&&d>0){o.estQty=d/rated;if(price)o.estCost=o.estQty*price}
+  if(d>0)o.perDist=t.exp.reduce((a,e)=>a+ +e.amt,0)/d;
+  return o}
+function econHTML(t){const o=econ(t);if(!o.d)return'';const r=[];
+  if(o.actual)r.push(['Your economy',o.actual.toFixed(1)+' '+o.unit+' <span class="note">from '+o.qty.toFixed(1)+' '+o.fu+' bought</span>']);
+  if(o.rated)r.push(['Rated economy',o.rated+' '+o.unit+(V().name?' <span class="note">'+esc(V().name)+'</span>':'')]);
+  if(o.estQty)r.push(['Fuel needed (rated)',o.estQty.toFixed(1)+' '+o.fu+(o.estCost?' ≈ '+money(o.estCost,t):'')]);
+  if(o.cost)r.push(['Fuel spent',money(o.cost,t)]);
+  if(o.perDist)r.push(['Trip cost per '+U(),money(o.perDist,t)]);
+  if(!o.rated&&!o.actual)r.push(['Fuel economy','<span class="note">Add your vehicle in Settings, or gallons on fuel expenses</span>']);
+  return r.map(([a,b])=>`<div class="exp"><span>${a}</span><span>${b}</span></div>`).join('')}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser (storage full?). Use Settings > Download backup.')}}
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),3800)}
+function money(v,t){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:(t||trip()||{}).cur||'USD',maximumFractionDigits:2}).format(v)}catch(e){return (+v).toFixed(2)}}
+const hm=w=>w?w.slice(11,16):'';
+const dayName=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})};
+const mins=(a,b)=>a&&b?Math.round((Date.parse(b+':00Z')-Date.parse(a+':00Z'))/60000):0;
+const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+(m%60?m%60+' min':'');
+function km(a,b){const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;const x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+
+/* ---------- Google Timeline parsing (all known export shapes) ---------- */
+function ll(v){
+  if(v==null)return null;
+  if(typeof v==='string'){const p=v.replace(/geo:|°/g,'').split(',').map(s=>parseFloat(s));return isFinite(p[0])&&isFinite(p[1])?[p[0],p[1]]:null}
+  if(typeof v==='object'){
+    if(v.latLng)return ll(v.latLng);
+    if(v.LatLng)return ll(v.LatLng);
+    if('latitudeE7' in v)return[v.latitudeE7/1e7,v.longitudeE7/1e7];
+    if('latE7' in v)return[v.latE7/1e7,v.lngE7/1e7];
+    if('lat' in v&&'lng' in v)return[+v.lat,+v.lng];
+  }
+  return null;
+}
+function tw(x,offFallback){ // -> {t, w:'YYYY-MM-DDTHH:MM' wall clock}
+  if(x==null)return null;
+  const str=typeof x==='number'||/^\d+$/.test(x)?new Date(+x).toISOString():String(x);
+  const t=Date.parse(str);if(!isFinite(t))return null;
+  const m=/([+-])(\d\d):?(\d\d)$/.exec(str);
+  const off=m?(m[1]==='-'?-1:1)*(+m[2]*60+ +m[3]):(offFallback??-new Date(t).getTimezoneOffset());
+  return{t,w:new Date(t+off*60000).toISOString().slice(0,16),off};
+}
+function parseTimeline(j){
+  const V=[],P=[];
+  const pt=(p,time)=>{if(p&&time)P.push([+p[0].toFixed(5),+p[1].toFixed(5),time.t,time.w.slice(0,10)])};
+  const segs=Array.isArray(j)?j:j.semanticSegments;
+  if(Array.isArray(segs))for(const g of segs){
+    const s=tw(g.startTime,g.startTimeTimezoneUtcOffsetMinutes),e=tw(g.endTime,g.endTimeTimezoneUtcOffsetMinutes);
+    if(g.visit){const c=g.visit.topCandidate||{};const p=ll(c.placeLocation);
+      if(p&&s)V.push({lat:p[0],lng:p[1],pid:c.placeId||c.placeID||'',type:c.semanticType||'',s:s.w,e:e?e.w:s.w,t:s.t});}
+    if(Array.isArray(g.timelinePath))for(const q of g.timelinePath){
+      const time=q.time?tw(q.time,s&&s.off):(s?tw(s.t+(+q.durationMinutesOffsetFromStartTime||0)*60000,s.off):null);pt(ll(q.point),time)}
+    if(g.activity){pt(ll(g.activity.start),s);pt(ll(g.activity.end),e)}
+  }
+  if(Array.isArray(j.timelineObjects))for(const o of j.timelineObjects){
+    if(o.placeVisit){const v=o.placeVisit,l=v.location||{},p=ll(l),d=v.duration||{};
+      const s=tw(d.startTimestamp||d.startTimestampMs),e=tw(d.endTimestamp||d.endTimestampMs);
+      if(p&&s)V.push({lat:p[0],lng:p[1],pid:l.placeId||'',name:l.name||'',addr:l.address||'',s:s.w,e:e?e.w:s.w,t:s.t});}
+    if(o.activitySegment){const a=o.activitySegment,d=a.duration||{};
+      const s=tw(d.startTimestamp||d.startTimestampMs),e=tw(d.endTimestamp||d.endTimestampMs);
+      pt(ll(a.startLocation),s);
+      const raw=(a.simplifiedRawPath||{}).points;
+      if(raw)for(const q of raw)pt(ll(q),tw(q.timestamp||q.timestampMs));
+      else if(a.waypointPath&&s&&e){const w=a.waypointPath.waypoints||[];w.forEach((q,i)=>pt(ll(q),tw(s.t+(e.t-s.t)*(i+1)/(w.length+1))))}
+      pt(ll(a.endLocation),e);}
+  }
+  if(Array.isArray(j.locations))for(const q of j.locations)pt(ll(q),tw(q.timestamp||q.timestampMs));
+  return{V,P};
+}
+function importInto(t,res){
+  const inR=d=>d>=t.start&&d<=t.end;
+  let added=0;
+  const have=new Set(t.stops.map(s=>(s.pid||s.lat.toFixed(4)+','+s.lng.toFixed(4))+'|'+s.s));
+  const vs=res.V.filter(v=>inR(v.s.slice(0,10))||inR(v.e.slice(0,10))).sort((a,b)=>a.t-b.t);
+  const merged=[];
+  for(const v of vs){const l=merged[merged.length-1];
+    if(l&&((l.pid&&l.pid===v.pid)||km([l.lat,l.lng],[v.lat,v.lng])<0.05)&&mins(l.e,v.s)<45){if(v.e>l.e)l.e=v.e;continue}
+    merged.push({...v});}
+  for(const v of merged){const k=(v.pid||v.lat.toFixed(4)+','+v.lng.toFixed(4))+'|'+v.s;if(have.has(k))continue;have.add(k);
+    t.stops.push({id:uid(),lat:+v.lat.toFixed(6),lng:+v.lng.toFixed(6),pid:v.pid,name:v.name||(v.type&&!/unknown/i.test(v.type)?cap(v.type):''),addr:v.addr||'',s:v.s,e:v.e,note:''});added++}
+  const ps=t.path.concat(res.P.filter(p=>inR(p[3]))).sort((a,b)=>a[2]-b[2]);
+  const out=[];for(const p of ps){const l=out[out.length-1];if(l&&(p[2]===l[2]||km(l,p)<0.03))continue;out.push(p)}
+  const before=t.path.length;t.path=out;
+  t.stops.sort((a,b)=>a.s<b.s?-1:1);
+  return{added,pts:out.length-before,total:res.V.length,range:res.V.length?[res.V[0].s.slice(0,10),res.V[res.V.length-1].s.slice(0,10)]:null};
+}
+const cap=s=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g,' ');
+
+/* ---------- map ---------- */
+const map=L.map('map',{zoomControl:true}).setView([20,0],2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const layer=L.layerGroup().addTo(map);let markers={};
+map.on('click',e=>{if(picking){const f=picking;picking=null;document.body.classList.remove('picking');f([e.latlng.lat,e.latlng.lng])}});
+function visStops(t){return t.stops.filter(s=>(dayF==='all'||s.s.slice(0,10)===dayF)&&(s.manual||mins(s.s,s.e)>=(t.minMin??5)))}
+function drawMap(fit){
+  layer.clearLayers();markers={};const t=trip();if(!t)return;
+  const pts=t.path.filter(p=>dayF==='all'||p[3]===dayF);
+  let seg=[];const flush=()=>{if(seg.length>1)L.polyline(seg,{color:'#ff5a1f',weight:5,opacity:.85}).addTo(layer);seg=[]};
+  pts.forEach((p,i)=>{const l=pts[i-1];if(l&&(p[2]-l[2]>3*3600e3||km(l,p)>150)){flush();L.polyline([[l[0],l[1]],[p[0],p[1]]],{color:'#2b7de9',weight:3,dashArray:'6 8'}).addTo(layer)}seg.push([p[0],p[1]])});flush();
+  const st=visStops(t);const all=numbering(t);
+  st.forEach(s=>{const n=all[s.id];
+    const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:`<div class="pin${s.manual?' m':''}${openStop===s.id?' sel':''}">${n}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer);
+    m.bindTooltip(esc(s.name||'Unnamed place')+' · '+hm(s.s));m.on('click',()=>{openStop=s.id;tab='stops';render();scrollToStop(s.id)});markers[s.id]=m});
+  if(fit){const b=st.map(s=>[s.lat,s.lng]).concat(pts.map(p=>[p[0],p[1]]));if(b.length)map.fitBounds(b,{padding:[30,30],maxZoom:15})}
+}
+function numbering(t){const o={};t.stops.filter(s=>s.manual||mins(s.s,s.e)>=(t.minMin??5)).forEach((s,i)=>o[s.id]=i+1);return o}
+function scrollToStop(id){setTimeout(()=>{const el=document.querySelector(`[data-stop="${id}"]`);el&&el.scrollIntoView({block:'nearest',behavior:'smooth'})},30)}
+
+/* ---------- rendering ---------- */
+function render(fit){
+  const t=trip();
+  $('#live').innerHTML=liveHTML();
+  $('#tripSel').innerHTML=(S.trips.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc(x.live?'● ':'')}${esc(x.name)}</option>`).join('')||'<option value="">myTrip</option>')+'<option value="__new">+ Plan a trip by dates…</option>';
+  $('#bbar').innerHTML=barHTML(t);
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+  $('#tripEdit').disabled=!t;
+  if(!t){$('#stats').innerHTML='';$('#days').innerHTML='';
+    $('#pane').innerHTML=tab==='help'?helpHTML():`<div class="empty"><h2>Record every place, stop and spend on one map</h2><p class="note">Tap <b>Start a trip</b> before you drive. It opens your navigation app; come back and tap <b>Pause here</b> at each stop and log fuel, food and drinks. Tap <b>Stop</b> at the end to see miles, fuel economy and spending. Everything stays on this phone.</p><div class="row" style="margin-top:16px"><button data-act="newTrip">Plan a past trip by dates</button><button data-act="sample">Try a sample trip</button></div></div>`;
+    drawMap();return}
+  const days=dayList(t);if(dayF!=='all'&&!days.includes(dayF))dayF='all';
+  const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);
+  $('#stats').innerHTML=[[days.length,'days'],[visStops({...t,stops:t.stops}).length===0?0:numberingCount(t),'places'],[fmtD(distOf(t).v),distOf(t).odo?'odometer':'driven'],[money(tot),'spent']].map(([v,l])=>`<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('#days').innerHTML=tab==='help'?'':['all',...days].map(d=>`<button class="${d===dayF?'on':''}" data-day="${d}">${d==='all'?'All days':esc(dayName(d))}</button>`).join('');
+  $('#days').style.display=tab==='help'||!days.length?'none':'';
+  $('#pane').innerHTML=tab==='stops'?stopsHTML(t,days):tab==='money'?moneyHTML(t,days):helpHTML();
+  drawMap(fit);
+}
+const numberingCount=t=>Object.keys(numbering(t)).length;
+function dayList(t){const s=new Set([...t.stops.map(x=>x.s.slice(0,10)),...t.exp.map(e=>e.day)]);const a=[...s].filter(Boolean).sort();return a}
+function stopsHTML(t,days){
+  const nums=numbering(t);const st=visStops(t);
+  if(!t.stops.length)return`<div class="empty"><h2>No places yet</h2><p class="note">Import your Google Maps Timeline file for ${esc(dayName(t.start))} to ${esc(dayName(t.end))}, or add places by hand.</p><div class="row" style="margin-top:14px"><button class="pri" data-act="import">Import Timeline file</button><button data-act="addPlace">Add a place</button></div><p class="note" style="margin-top:14px">Not sure how to get the file? See the Import help tab.</p></div>`;
+  const unnamed=t.stops.filter(s=>!s.name).length;
+  let h=`<div class="row" style="margin-top:12px"><button data-act="import">Import Timeline</button>${unnamed?`<button data-act="names">Look up ${unnamed} place names</button>`:''}</div>`;
+  for(const d of days){if(dayF!=='all'&&d!==dayF)continue;
+    const ds=st.filter(s=>s.s.slice(0,10)===d);const dayExp=t.exp.filter(e=>e.day===d);
+    h+=`<div class="day"><h3>${esc(dayName(d))}</h3><small>${ds.length} places · ${money(dayExp.reduce((a,e)=>a+ +e.amt,0))}</small></div>`;
+    for(const s of ds){const ex=t.exp.filter(e=>e.stop===s.id);const m=mins(s.s,s.e);
+      h+=`<div class="stop" data-stop="${s.id}"><div class="num${s.manual?' m':''}">${nums[s.id]}</div><div><div class="nm">${esc(s.name||'Unnamed place')}</div><div class="meta">${hm(s.s)}${m?'–'+hm(s.e)+' · '+dur(m):''}${s.addr?' · '+esc(s.addr.split(',').slice(0,2).join(',')):''}</div></div><div class="amt">${ex.length?money(ex.reduce((a,e)=>a+ +e.amt,0)):''}</div>`;
+      if(openStop===s.id)h+=`<div class="det" data-det><label for="n_${s.id}">Name</label><input id="n_${s.id}" data-f="name" value="${esc(s.name)}" placeholder="e.g. Lunch at the harbour">
+        <label for="o_${s.id}">Notes</label><textarea id="o_${s.id}" data-f="note" rows="2">${esc(s.note)}</textarea>
+        ${ex.map(e=>expRow(e)).join('')}
+        <div class="row" style="margin-top:10px"><button class="pri" data-act="expStop">+ Expense here</button><a class="note" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}${s.pid?'&query_place_id='+encodeURIComponent(s.pid):''}" target="_blank" rel="noopener">Open in Google Maps</a><button class="ghost" data-act="delStop">Delete place</button></div></div>`;
+      h+='</div>'}
+    const loose=dayExp.filter(e=>!e.stop);if(loose.length)h+=`<div class="note" style="margin-top:8px">Day expenses</div>`+loose.map(expRow).join('');
+  }
+  const hidden=t.stops.length-numberingCount(t);
+  if(hidden)h+=`<p class="note" style="margin-top:18px">${hidden} stops shorter than ${t.minMin??5} min are hidden. Change this in Settings.</p>`;
+  return h;
+}
+function expRow(e){const t=trip();const s=e.stop&&t.stops.find(x=>x.id===e.stop);return`<div class="exp" data-exp="${e.id}"><span>${esc(e.cat)}${e.note?' · '+esc(e.note):''}${s&&tab==='money'?' · <span class="note">'+esc(s.name||'Unnamed place')+'</span>':''}</span><span>${money(e.amt)} <button class="ghost" data-act="editExp">Edit</button></span></div>`}
+function moneyHTML(t,days){
+  const ex=t.exp.filter(e=>dayF==='all'||e.day===dayF);const tot=ex.reduce((a,e)=>a+ +e.amt,0);
+  if(!t.exp.length)return`<div class="empty"><h2>No expenses yet</h2><p class="note">Add an expense to a place (open it in Places) or to a day with the + Expense button.</p></div>`+(econHTML(t)?`<div class="day"><h3>Distance and fuel: ${fmtD(distOf(t).v)}</h3></div>`+econHTML(t):'');
+  const by={};ex.forEach(e=>by[e.cat]=(by[e.cat]||0)+ +e.amt);const mx=Math.max(...Object.values(by),1);
+  let h=`<div class="day"><h3>${dayF==='all'?'Whole trip':esc(dayName(dayF))}: ${money(tot)}</h3></div>`;
+  h+=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${money(v)}</span></div>`).join('');
+  if(dayF==='all'){h+=`<div class="day"><h3>By day</h3></div>`;const md=Math.max(...days.map(d=>t.exp.filter(e=>e.day===d).reduce((a,e)=>a+ +e.amt,0)),1);
+    h+=days.map(d=>{const v=t.exp.filter(e=>e.day===d).reduce((a,e)=>a+ +e.amt,0);return`<div class="bar"><span>${esc(dayName(d))}</span><i style="width:${(v/md*100).toFixed(1)}%;background:var(--sky)"></i><span>${money(v)}</span></div>`}).join('')}
+  if(dayF==='all'){const eh=econHTML(t);if(eh)h+=`<div class="day"><h3>Distance and fuel: ${fmtD(distOf(t).v)}</h3></div>`+eh}
+  h+=`<div class="day"><h3>All entries</h3></div>`;
+  for(const d of days){const de=ex.filter(e=>e.day===d);if(!de.length)continue;h+=`<div class="note" style="margin-top:10px">${esc(dayName(d))}</div>`+de.map(expRow).join('')}
+  h+=`<div class="row" style="margin-top:16px"><button class="pri" data-act="summary">Trip summary</button><button data-act="csv">Download CSV</button><button data-act="copycsv">Copy as CSV</button></div>`;
+  return h;
+}
+function helpHTML(){return`<div style="padding-top:12px"><h3>Get your Google Maps Timeline file</h3>
+<p class="note">Google now keeps Timeline on your phone, so the export comes from the phone, not from Google Takeout.</p>
+<details open><summary>Android</summary><p>Open phone <b>Settings › Location › Location services › Timeline</b>, tap <b>Export Timeline data</b>, and save the JSON file. Move it to this device (Drive, email or USB).</p></details>
+<details><summary>iPhone</summary><p>In the Google Maps app tap your profile picture › <b>Settings › Personal content</b>, then <b>Export Timeline data</b>. Save the file to Files and share it to this device.</p></details>
+<details><summary>Older Takeout files</summary><p>Monthly <i>Semantic Location History</i> files (like 2023_MAY.json) and <i>Records.json</i> also work. You can pick several files at once.</p></details>
+<p class="note">Only stops inside the trip's dates are kept. Newer exports don't include place names, so use <b>Look up place names</b> (it asks OpenStreetMap for the nearest named place) or type your own.</p>
+<p class="note">Your data lives only in this browser. Use Settings › Download backup now and then, and Restore backup to move it to another device.</p></div>`}
+
+/* ---------- dialogs ---------- */
+const dlg=$('#dlg'),form=$('#dlgForm');let onOK=null;
+function openDlg(html,ok){form.innerHTML=html;onOK=ok;dlg.showModal();const f=form.querySelector('input,select');f&&f.focus()}
+form.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.value==='ok'&&onOK){e.preventDefault();if(onOK(new FormData(form),b)!==false)dlg.close()}});
+const F=(n,l,v,type='text',x='')=>`<label for="f_${n}">${l}</label><input id="f_${n}" name="${n}" type="${type}" value="${esc(v)}" ${x}>`;
+function tripDlg(t){const isNew=!t;t=t||{name:'',start:todayStr(),end:todayStr(),cur:guessCur(),minMin:5};
+  openDlg(`<h2>${isNew?'New trip':'Trip settings'}</h2>${F('name','Trip name',t.name,'text','required placeholder="e.g. Coastal road trip"')}<div class="two"><div>${F('start','First day',t.start,'date','required')}</div><div>${F('end','Last day',t.end,'date','required')}</div></div><div class="two"><div>${F('cur','Currency code',t.cur,'text','maxlength="3" required')}</div><div>${F('minMin','Hide stops shorter than (min)',t.minMin??5,'number','min="0"')}</div></div>
+  <details${isNew?'':' open'}><summary>Vehicle and units (all trips)</summary><div class="two"><div><label for="f_units">Distance</label><select id="f_units" name="units"><option value="mi"${U()==='mi'?' selected':''}>Miles, gallons, mpg</option><option value="km"${U()==='km'?' selected':''}>Kilometres, litres, km/L</option></select></div><div>${F('vname','Vehicle',V().name||'','text','placeholder="e.g. 2021 Honda CR-V"')}</div></div>
+  <div class="two"><div>${F('rated','Rated economy ('+(U()==='mi'?'mpg':'km/L')+')',V().rated||'','number','step="0.1" min="0"')}</div><div>${F('price','Usual fuel price per '+(U()==='mi'?'gallon':'litre'),V().price||'','number','step="0.001" min="0"')}</div></div></details>
+  ${isNew?'':`<details><summary>Odometer for this trip (optional, most accurate distance)</summary><div class="two"><div>${F('odoS','At start',(t.odo||{}).start??'','number','min="0" step="0.1"')}</div><div>${F('odoE','At end',(t.odo||{}).end??'','number','min="0" step="0.1"')}</div></div></details>`}
+  ${isNew?'':`<details><summary>Backup and data</summary><div class="row"><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button><button type="button" data-act="copyBackup">Copy backup</button></div><div class="row" style="margin-top:8px"><button type="button" data-act="clearPath">Clear imported route</button><button type="button" data-act="delTrip">Delete this trip</button></div></details>`}
+  <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${isNew?'Create trip':'Save'}</button></div>`,fd=>{
+    const v=Object.fromEntries(fd);if(v.end<v.start){toast('Last day is before the first day');return false}
+    const o=isNew?{id:uid(),stops:[],path:[],exp:[]}:t;Object.assign(o,{name:v.name.trim()||'My trip',start:v.start,end:v.end,cur:v.cur.toUpperCase().trim()||'USD',minMin:+v.minMin||0});
+    S.units=v.units;S.veh={name:v.vname.trim(),rated:+v.rated||0,price:+v.price||0};
+    if(!isNew)o.odo=v.odoS||v.odoE?{start:+v.odoS||0,end:+v.odoE||0}:undefined;
+    if(isNew){S.trips.push(o);S.cur=o.id}save();render(true)})}
+function guessCur(){try{const r=(new Intl.Locale(navigator.language).maximize().region)||'';return{IN:'INR',GB:'GBP',US:'USD',CA:'CAD',AU:'AUD',AE:'AED',JP:'JPY',DE:'EUR',FR:'EUR',ES:'EUR',IT:'EUR',NL:'EUR',IE:'EUR',SG:'SGD'}[r]||'USD'}catch(e){return'USD'}}
+function expDlg(e,stopId,cat){const t=trip();const isNew=!e;
+  const s=stopId?t.stops.find(x=>x.id===stopId):null;
+  e=e||{cat:cat||'Food',amt:'',note:'',day:s?s.s.slice(0,10):(dayF!=='all'?dayF:(t.start<=todayStr()&&todayStr()<=t.end?todayStr():t.start)),stop:stopId||''};
+  const opts=t.stops.filter(x=>x.s.slice(0,10)===e.day||x.id===e.stop);
+  openDlg(`<h2>${isNew?'Add expense':'Edit expense'}</h2><div class="two"><div>${F('amt','Amount ('+esc(t.cur)+')',e.amt,'number','step="0.01" min="0" inputmode="decimal" required')}</div><div><label for="f_cat">Category</label><select id="f_cat" name="cat">${CATS.map(c=>`<option${c===e.cat?' selected':''}>${c}</option>`).join('')}</select></div></div>
+  ${F('qty',(U()==='mi'?'Gallons':'Litres')+' (fuel only, optional, for real fuel economy)',e.qty||'','number','step="0.001" min="0" inputmode="decimal"')}
+  ${F('note','What was it?',e.note,'text','placeholder="e.g. Dinner, parking"')}${F('day','Day',e.day,'date','required')}
+  <label for="f_stop">Place (optional)</label><select id="f_stop" name="stop"><option value="">Whole day, no place</option>${opts.map(x=>`<option value="${x.id}"${x.id===e.stop?' selected':''}>${esc(hm(x.s)+' '+(x.name||'Unnamed place'))}</option>`).join('')}</select>
+  <div class="acts">${isNew?'':'<button type="button" data-act="delExp" class="ghost">Delete</button>'}<button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save</button></div>`,fd=>{
+    const v=Object.fromEntries(fd);const o=isNew?{id:uid()}:e;Object.assign(o,{amt:Math.round(parseFloat(v.amt)*100)/100||0,qty:v.cat==='Fuel'&&+v.qty>0?+v.qty:undefined,cat:v.cat,note:v.note.trim(),day:v.day,stop:v.stop||null});
+    if(o.stop){const st=t.stops.find(x=>x.id===o.stop);if(st&&st.s.slice(0,10)!==o.day)o.stop=null}
+    if(isNew)t.exp.push(o);save();render()});
+  form.dataset.exp=isNew?'':e.id;
+}
+function placeDlg(pre){const t=trip();pre=pre||{};
+  const day=dayF!=='all'?dayF:(t.start<=todayStr()&&todayStr()<=t.end?todayStr():t.start);
+  openDlg(`<h2>Add a place</h2><label for="f_q">Search</label><div class="row"><input id="f_q" placeholder="Town, landmark, address" style="flex:1"><button type="button" data-act="search">Search</button></div><div class="res" id="res"></div>
+  <p class="note">Or <button type="button" class="ghost" data-act="pick" style="padding:0;min-height:0;color:var(--sky)">tap the map to drop a pin</button>${pre.lat?` · Pin set at ${pre.lat.toFixed(4)}, ${pre.lng.toFixed(4)}`:''}</p>
+  <input type="hidden" name="lat" value="${pre.lat??''}"><input type="hidden" name="lng" value="${pre.lng??''}">
+  ${F('name','Name',pre.name||'')}<div class="two"><div>${F('day','Day',pre.day||day,'date','required')}</div><div class="two"><div>${F('s','Arrive',pre.s||'12:00','time')}</div><div>${F('e','Leave',pre.e||'13:00','time')}</div></div></div>
+  <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Add place</button></div>`,fd=>{
+    const v=Object.fromEntries(fd);if(!v.lat){toast('Search for a place or tap the map first');return false}
+    const s={id:uid(),manual:true,lat:+v.lat,lng:+v.lng,pid:'',name:v.name.trim(),addr:pre.addr||'',s:v.day+'T'+(v.s||'12:00'),e:v.day+'T'+(v.e||v.s||'12:00'),note:''};
+    if(s.e<s.s)s.e=s.s;t.stops.push(s);t.stops.sort((a,b)=>a.s<b.s?-1:1);openStop=s.id;save();render();map.setView([s.lat,s.lng],Math.max(map.getZoom(),13));scrollToStop(s.id)});
+  form._pre=pre;
+}
+function curPlaceVals(){const fd=Object.fromEntries(new FormData(form));return{...form._pre,name:fd.name,day:fd.day,s:fd.s,e:fd.e,lat:fd.lat?+fd.lat:undefined,lng:fd.lng?+fd.lng:undefined}}
+
+/* ---------- OpenStreetMap lookups ---------- */
+async function osm(path){const r=await fetch('https://nominatim.openstreetmap.org/'+path+(path.includes('?')?'&':'?')+'format=jsonv2&accept-language='+encodeURIComponent(navigator.language||'en'));if(!r.ok)throw new Error(r.status);return r.json()}
+let naming=false;
+async function lookupNames(){const t=trip();if(naming)return;naming=true;const todo=t.stops.filter(s=>!s.name);let n=0;
+  toast('Looking up '+todo.length+' places, about one per second…');
+  for(const s of todo){try{const r=await osm(`reverse?lat=${s.lat}&lon=${s.lng}&zoom=18`);
+      const a=r.address||{};s.name=r.name||a.amenity||a.tourism||a.shop||a.road||a.village||a.town||a.city||'';s.addr=r.display_name||'';n++;save();render()}catch(e){toast('Lookup failed. Check your connection.');break}
+    await new Promise(r=>setTimeout(r,1100))}
+  naming=false;toast('Named '+n+' places')}
+
+/* ---------- files ---------- */
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function csv(){const t=trip();const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  return['Day,Category,Amount,Currency,Place,Note',...t.exp.slice().sort((a,b)=>a.day<b.day?-1:1).map(e=>{const s=e.stop&&t.stops.find(x=>x.id===e.stop);return[e.day,e.cat,e.amt,t.cur,s?s.name:'',e.note].map(q).join(',')})].join('\n')}
+$('#fileTL').addEventListener('change',async e=>{const t=trip();let added=0,pts=0,seen=0,ranges=[];
+  for(const f of e.target.files){toast('Reading '+f.name+'…');try{const res=parseTimeline(JSON.parse(await f.text()));const r=importInto(t,res);added+=r.added;pts+=r.pts;seen+=r.total;if(r.range)ranges.push(r.range)}catch(err){toast('Could not read '+f.name+': not a Timeline JSON file')}}
+  e.target.value='';save();dayF='all';render(true);
+  if(added||pts)toast(`Imported ${added} places and ${pts} route points`);
+  else if(seen)toast(`No places between ${t.start} and ${t.end}. The file covers ${ranges[0][0]} to ${ranges[ranges.length-1][1]}.`);
+  else toast('No Timeline places found in that file')});
+$('#fileBK').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.trips))throw 0;
+  let n=0;for(const t of j.trips){const i=S.trips.findIndex(x=>x.id===t.id);if(i>=0)S.trips[i]=t;else S.trips.push(t);n++}S.cur=j.trips[0]?.id||S.cur;save();dlg.open&&dlg.close();render(true);toast('Restored '+n+' trips')}catch(err){toast('That is not a myTrip backup')}});
+
+/* ---------- sample ---------- */
+function sample(){const d=todayStr();const id=uid();const P=[[38.6916,-9.2160,'Belém Tower','09:10','10:05'],[38.6979,-9.2063,'Pastéis de Belém','10:20','10:55'],[38.7139,-9.1334,'Praça do Comércio','11:40','12:20'],[38.7139,-9.1295,'Lunch in Alfama','12:45','13:50'],[38.7139,-9.1260,'São Jorge Castle','14:10','15:30'],[38.7106,-9.1453,'Miradouro de São Pedro','16:20','16:50']];
+  const stops=P.map(p=>({id:uid(),lat:p[0],lng:p[1],pid:'',name:p[2],addr:'Lisbon',s:d+'T'+p[3],e:d+'T'+p[4],note:''}));
+  const path=[];P.forEach((p,i)=>{if(!i)return;const a=P[i-1];for(let k=0;k<=6;k++){const f=k/6;path.push([a[0]+(p[0]-a[0])*f+Math.sin(f*Math.PI)*0.002,a[1]+(p[1]-a[1])*f,Date.parse(d+'T'+a[4]+':00Z')+k*60000*6,d])}});
+  const exp=[[1,'Food',6.4,'Pastries and coffee'],[3,'Food',24.5,'Lunch'],[4,'Tickets',15,'Castle entry'],[null,'Transport',12.8,'Tram day pass']].map(([i,c,a,n])=>({id:uid(),stop:i==null?null:stops[i].id,day:d,cat:c,amt:a,note:n}));
+  S.trips.push({id,name:'Sample: Lisbon day out',start:d,end:d,cur:'EUR',minMin:5,stops,path,exp});S.cur=id;save();render(true)}
+
+/* ---------- live trip: start, pause here, resume, stop ---------- */
+const nowW=()=>{const t=Date.now();return new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16)};
+const liveTrip=()=>S.trips.find(t=>t.live);
+function navURL(app,dest){const q=encodeURIComponent(dest||'');
+  if(app==='waze')return dest?'https://waze.com/ul?q='+q+'&navigate=yes':'https://waze.com/ul';
+  if(app==='apple')return dest?'https://maps.apple.com/?daddr='+q+'&dirflg=d':'https://maps.apple.com/';
+  return dest?'https://www.google.com/maps/dir/?api=1&destination='+q+'&travelmode=driving':'https://www.google.com/maps/@?api=1&map_action=map'}
+function openNav(t){const a=document.createElement('a');a.href=navURL(S.nav||'google',t&&t.live?t.live.dest:'');a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()}
+function here(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error('This browser cannot share location'));
+  navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>no(e),{enableHighAccuracy:true,timeout:20000,maximumAge:30000})})}
+function addPt(t,c){const w=nowW();const p=[+c.latitude.toFixed(5),+c.longitude.toFixed(5),Date.now(),w.slice(0,10)];const l=t.path[t.path.length-1];if(!l||km(l,p)>0.04){t.path.push(p)}}
+async function nameOne(t,s){try{const r=await osm(`reverse?lat=${s.lat}&lon=${s.lng}&zoom=18`);const a=r.address||{};if(!s.name)s.name=r.name||a.amenity||a.shop||a.road||a.village||a.town||a.city||'';s.addr=r.display_name||'';save();render()}catch(e){}}
+async function stopHere(t,label){toast('Getting your location…');
+  try{const c=await here();const w=nowW();addPt(t,c);
+    const s={id:uid(),manual:true,live:true,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),pid:'',name:label||'',addr:'',s:w,e:w,note:''};
+    t.stops.push(s);t.stops.sort((a,b)=>a.s<b.s?-1:1);if(t.end<w.slice(0,10))t.end=w.slice(0,10);save();render();map.setView([s.lat,s.lng],15);nameOne(t,s);return s}
+  catch(e){toast(e.code===1?'Location is blocked. Allow location for this site in your browser settings.':'Could not get your location. Try again, or add the place by hand.');return null}}
+function startDlg(){
+  openDlg(`<h2>Start a trip</h2>${F('name','Trip name','','text','placeholder="e.g. Weekend drive" required')}${F('dest','Where to? (optional)','','text','placeholder="Destination for navigation"')}
+  <label for="f_nav">Navigate with</label><select id="f_nav" name="nav">${Object.entries(NAV).map(([k,v])=>`<option value="${k}"${(S.nav||'google')===k?' selected':''}>${v}</option>`).join('')}</select>
+  <div class="two"><div>${F('cur','Currency code',(trip()||{}).cur||guessCur(),'text','maxlength="3" required')}</div><div>${F('odoS','Odometer (optional)','','number','min="0" step="0.1"')}</div></div>
+  <p class="note">Your starting point is saved now. Tap <b>Pause here</b> whenever you stop, and log fuel, food and drinks as you go.</p>
+  <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Start and open ${esc(NAV[S.nav||'google'])}</button></div>`,fd=>{
+    const v=Object.fromEntries(fd);S.nav=v.nav;const d=todayStr();
+    const t={id:uid(),name:v.name.trim()||'Trip '+d,start:d,end:d,cur:v.cur.toUpperCase().trim()||'USD',minMin:0,stops:[],path:[],exp:[],live:{since:Date.now(),dest:v.dest.trim(),stop:null}};if(+v.odoS)t.odo={start:+v.odoS,end:0};t.began=Date.now();
+    S.trips.push(t);S.cur=t.id;dayF='all';tab='stops';save();render(true);openNav(t);watch();
+    stopHere(t,'Start').then(s=>{if(s){s.e=s.s;save();render()}})});
+  form.querySelector('#f_nav').addEventListener('change',e=>{form.querySelector('.acts .pri').textContent='Start and open '+NAV[e.target.value]})}
+async function pauseHere(){const t=liveTrip();if(!t||t.live.stop)return;const s=await stopHere(t);if(s){t.live.stop=s.id;openStop=s.id;save();render();scrollToStop(s.id);toast('Stop saved. Add what you spent here.')}}
+function resume(){const t=liveTrip();const s=t.stops.find(x=>x.id===t.live.stop);if(s){s.e=nowW();delete s.live}t.live.stop=null;save();render();openNav(t)}
+function endTrip(){const t=liveTrip();if(!t)return;const s=t.stops.find(x=>x.id===t.live.stop);if(s){s.e=nowW();delete s.live}
+  const finish=c=>{const w=nowW();if(c){addPt(t,c);t.stops.push({id:uid(),manual:true,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),pid:'',name:'Finish',addr:'',s:w,e:w,note:''})}
+    t.ended=Date.now();t.end=w.slice(0,10);t.live=null;unwatch();save();dayF='all';render(true);summary(t)};
+  here().then(finish,()=>finish(null))}
+function summary(t){const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);const by={};t.exp.forEach(e=>by[e.cat]=(by[e.cat]||0)+ +e.amt);const mx=Math.max(...Object.values(by),1);
+  const st=t.stops.filter(s=>s.manual||mins(s.s,s.e)>=(t.minMin??5));
+  openDlg(`<h2>${esc(t.name)}</h2><p class="note">${esc(dayName(t.start))}${t.end!==t.start?' to '+esc(dayName(t.end)):''} · ${st.length} places${t.began&&t.ended?' · '+dur(Math.round((t.ended-t.began)/60000)):''}</p>
+  <div class="two" style="margin:12px 0"><div class="stat"><b style="font-size:32px">${fmtD(distOf(t).v)}</b><span>${distOf(t).odo?'by odometer':'driven (GPS taps)'}</span></div><div class="stat"><b style="font-size:32px">${money(tot,t)}</b><span>total spent</span></div></div>
+  ${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${money(v,t)}</span></div>`).join('')||'<p class="note">No expenses logged.</p>'}
+  ${econHTML(t)}
+  <p class="note" style="margin-top:12px">Places: ${st.map(s=>esc(s.name||'Unnamed place')).join(' → ')||'none'}</p>
+  <p class="note">Without an odometer reading, distance is measured between the spots you paused and wherever the app was open, so it can run short. Importing your Google Timeline for these dates fills in the real road.</p>
+  <div class="acts"><button type="button" data-act="import">Import Timeline</button><button class="pri" value="cancel">Done</button></div>`)}
+let watchId=null;
+function watch(){if(watchId!=null||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(p=>{const t=liveTrip();if(!t)return unwatch();if(p.coords.accuracy>200)return;const n=t.path.length;addPt(t,p.coords);if(t.path.length!==n){save();if(!dlg.open)drawMap()}},()=>{},{enableHighAccuracy:true,maximumAge:10000})}
+function unwatch(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&liveTrip()){watch();render()}});
+function liveHTML(){const t=liveTrip();
+  if(!t)return'';
+  const paused=!!t.live.stop;const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);const n=t.stops.length;
+  const head=t.id===S.cur?'':`<span class="note" style="color:#fff">${esc(t.name)} · </span>`;
+  return`<div class="livebox${paused?' paused':''}"><b><span class="dot"></span>${paused?'Paused here':'Recording trip'}</b><span>${head}Since ${esc(new Date(t.live.since).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))} · ${n} places · ${money(tot,t)}</span>
+  <div class="quick">${['Fuel','Food','Drinks','Other'].map(c=>`<button data-act="quick" data-cat="${c}">+ ${c}</button>`).join('')}</div>
+  <div class="row"><button class="out" data-act="nav">Open ${esc(NAV[S.nav||'google'])}</button></div></div>`}
+function barHTML(t){const lt=liveTrip();
+  if(lt)return`<button data-act="expLive">+ Expense</button><button data-act="endTrip">Stop</button>${lt.live.stop?'<button class="pri go" data-act="resume">Resume driving</button>':'<button class="pri" data-act="pause">Pause here</button>'}`;
+  return(t?'<button data-act="addPlace">+ Place</button><button data-act="addExp">+ Expense</button>':'')+'<button class="pri" data-act="startTrip">Start a trip</button>'}
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data-tab],[data-day],.stop');if(!b)return;const t=trip();
+  if(b.dataset.tab){tab=b.dataset.tab;render();return}
+  if(b.dataset.day){dayF=b.dataset.day;render(true);return}
+  const a=b.dataset.act;
+  if(!a){if(e.target.closest('[data-det]'))return;const id=b.dataset.stop;openStop=openStop===id?null:id;render();if(openStop){const s=t.stops.find(x=>x.id===id);map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}return}
+  const stopEl=b.closest('[data-stop]'),sid=stopEl&&stopEl.dataset.stop;
+  ({startTrip:startDlg,pause:pauseHere,resume,endTrip:()=>{const lt=liveTrip();openDlg(`<h2>Stop this trip?</h2>${lt.odo?F('odoE','Odometer now (optional)','','number','min="0" step="0.1"'):''}<p class="note">You'll see your places, ${U()==='mi'?'miles':'kilometres'}, fuel economy and spending.</p><div class="acts"><button value="cancel" formnovalidate>Keep recording</button><button class="pri" value="ok">Stop trip</button></div>`,fd=>{const e=+fd.get('odoE');if(lt.odo&&e>lt.odo.start)lt.odo.end=e;setTimeout(endTrip,0)})},nav:()=>openNav(liveTrip()),
+    quick:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop,b.dataset.cat)},
+    newTrip:()=>tripDlg(),addExp:()=>expDlg(),expLive:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop)},summary:()=>summary(t),sample,import:()=>{dlg.open&&dlg.close();$('#fileTL').click()},addPlace:()=>placeDlg(),names:lookupNames,
+    expStop:()=>expDlg(null,sid),
+    delStop:()=>{if(!confirm('Delete this place and its expenses?'))return;t.stops=t.stops.filter(x=>x.id!==sid);t.exp=t.exp.filter(x=>x.stop!==sid);openStop=null;save();render()},
+    editExp:()=>{const id=b.closest('[data-exp]').dataset.exp;expDlg(t.exp.find(x=>x.id===id))},
+    delExp:()=>{const id=form.dataset.exp;t.exp=t.exp.filter(x=>x.id!==id);dlg.close();save();render()},
+    csv:()=>download(t.name.replace(/\W+/g,'-')+'-expenses.csv',csv(),'text/csv'),
+    copycsv:()=>navigator.clipboard.writeText(csv()).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
+    backup:()=>download('mytrip-backup-'+todayStr()+'.json',JSON.stringify(S),'application/json'),
+    copyBackup:()=>navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
+    restore:()=>$('#fileBK').click(),
+    clearPath:()=>{if(confirm('Remove the imported route line for this trip? Places and expenses stay.')){t.path=[];save();dlg.close();render()}},
+    delTrip:()=>{if(!confirm('Delete "'+t.name+'" with all its places and expenses?'))return;S.trips=S.trips.filter(x=>x!==t);S.cur=S.trips[0]?.id||null;save();dlg.close();render(true)},
+    search:async()=>{const q=$('#f_q').value.trim();if(!q)return;const box=$('#res');box.textContent='Searching…';
+      try{const r=await osm('search?limit=6&q='+encodeURIComponent(q));box.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-act="pickRes" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">No matches</p>';box._r=r}catch(err){box.textContent='Search failed. Check your connection, or tap the map instead.'}},
+    pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});map.setView([+x.lat,+x.lon],15)},
+    pick:()=>{const v=curPlaceVals();dlg.close();document.body.classList.add('picking');toast('Tap the map where the place is');picking=p=>{placeDlg({...v,lat:p[0],lng:p[1]})}}
+  })[a]?.();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='f_q'){e.preventDefault();form.querySelector('[data-act=search]').click()}});
+$('#pane').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const s=trip().stops.find(x=>x.id===e.target.closest('[data-stop]').dataset.stop);s[f]=e.target.value.trim();save();render()});
+$('#tripSel').addEventListener('change',e=>{if(e.target.value==='__new'){render();tripDlg();return}if(!e.target.value)return;S.cur=e.target.value;dayF='all';openStop=null;save();render(true)});
+$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());
+
+if(liveTrip())watch();
+render(true);
+}
+</script>
+</body>
+</html>
