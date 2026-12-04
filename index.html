@@ -82,6 +82,7 @@ header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:A
 .trow2 .nm{font-weight:600;overflow-wrap:anywhere}.trow2 .tot{font-weight:700;white-space:nowrap;text-align:right}
 dialog.half{max-height:64vh}
 .pl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.pl .num{width:26px;height:26px;font-size:12px}
+#lock{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:24px}.lockf{width:min(360px,100%)}.lockf h1{font-size:40px;margin-bottom:8px;color:var(--acc)}#pin{font-size:24px;text-align:center;letter-spacing:.3em;margin-top:12px}
 .bbar button.go{background:var(--sky);border-color:var(--sky);color:#fff}
 dialog{border:0;border-radius:20px 20px 0 0;padding:20px 18px;padding-bottom:max(20px,env(safe-area-inset-bottom));width:100%;max-width:100%;margin:auto 0 0;max-height:92vh;overflow-y:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(10,12,15,.45)}
@@ -155,7 +156,16 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const pad=n=>String(n).padStart(2,'0');
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 let S={trips:[],cur:null};
-try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+let ENC=null,CK=null;
+try{const raw=JSON.parse(localStorage.getItem(KEY));if(raw&&raw.enc)ENC=raw;else if(raw)S=raw}catch(e){}
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function deriveKey(pin,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function encSave(){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},CK.key,new TextEncoder().encode(JSON.stringify(S)));
+  localStorage.setItem(KEY,JSON.stringify({enc:1,salt:CK.salt,iv:b64(iv),ct:b64(ct)}))}
+async function unlock(pin){const key=await deriveKey(pin,ub64(ENC.salt));const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(ENC.iv)},key,ub64(ENC.ct));
+  S=JSON.parse(new TextDecoder().decode(pt));CK={key,salt:ENC.salt};ENC=null}
+async function setPin(pin){if(!pin){CK=null;save();return}const salt=crypto.getRandomValues(new Uint8Array(16));CK={key:await deriveKey(pin,salt),salt:b64(salt)};await encSave()}
 let tab='stops',dayF='all',openStop=null,picking=null;
 const trip=()=>S.trips.find(t=>t.id===S.cur);
 const U=()=>S.units||'mi';const V=()=>S.veh||{};
@@ -188,7 +198,7 @@ function econHTML(t){const o=econ(t);if(!o.d)return'';const r=[];
   if(o.perDist)r.push(['Trip cost per '+U(),money(o.perDist,t)]);
   if(!o.rated&&!o.actual)r.push(['Fuel economy','<span class="note">Add your vehicle in Settings, or gallons on fuel expenses</span>']);
   return r.map(([a,b])=>`<div class="exp"><span>${a}</span><span>${b}</span></div>`).join('')}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser (storage full?). Use Settings > Download backup.')}}
+function save(){try{if(ENC)return;if(CK){encSave().catch(()=>toast('Could not save. Use myTrip › Download backup.'));return}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser (storage full?). Use Settings > Download backup.')}}
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),3800)}
 function money(v,t){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:(t||trip()||{}).cur||'USD',maximumFractionDigits:2}).format(v)}catch(e){return (+v).toFixed(2)}}
 const hm=w=>w?w.slice(11,16):'';
@@ -376,7 +386,8 @@ function tripsDlg(mf){mf=mf||'all';const allM=new Set();S.trips.forEach(t=>modes
     const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);const n=numberingCount(t);
     h+=`<div class="trow2" data-act="viewTrip" data-id="${esc(t.id)}" role="button" tabindex="0"><div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</span></div>
       <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`}
-  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="acts"><button type="button" class="ghost" data-act="reload" style="margin-right:auto">Reload app</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
+  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?'Passcode lock: on':'Set a passcode lock'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
+  <div class="acts"><button type="button" class="ghost" data-act="reload" style="margin-right:auto">Reload app</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
   if(t.live)unwatch();S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
@@ -536,6 +547,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
       try{const r=await osm('search?limit=6&q='+encodeURIComponent(q));box.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-act="pickRes" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">No matches</p>';box._r=r}catch(err){box.textContent='Search failed. Check your connection, or tap the map instead.'}},
     pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});mapOn()&&map.setView([+x.lat,+x.lon],15)},
     useLoc:async()=>{const v=curPlaceVals();toast('Getting your location…');try{const c=await here();const pre={...v,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),addr:''};try{const r=await osm(`reverse?lat=${pre.lat}&lon=${pre.lng}&zoom=18`);const a=r.address||{};pre.addr=r.display_name||'';if(!pre.name)pre.name=r.name||a.amenity||a.shop||a.road||a.town||a.city||''}catch(e){}placeDlg(pre)}catch(e){toast('Could not get your location. Allow location for this site, or search instead.')}},
+    pinOff:()=>ask('Turn off the passcode lock?','Anyone using this phone will be able to open myTrip, and trips will be stored unencrypted.','Turn off lock',()=>{setPin('');toast('Passcode lock is off')}),
+    pinSet:pinDlg,
     pick:()=>{const v=curPlaceVals();dlg.close();document.body.classList.add('picking');toast('Tap the map where the place is');picking=p=>{placeDlg({...v,lat:p[0],lng:p[1]})}}
   })[a]?.();
 });
@@ -550,8 +563,25 @@ $('#tripSel').addEventListener('change',e=>{if(e.target.value==='__new'){render(
 $('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();
 $('#live').addEventListener('change',e=>{if(e.target.id!=='modeSel')return;const t=liveTrip();t.live.mode=e.target.value;S.lastMode=e.target.value;save();render();toast('Now travelling by '+MODES[e.target.value][0].toLowerCase())});
 
-if(liveTrip())watch();
-render(true);
+function lockScreen(){const d=document.createElement('div');d.id='lock';d.innerHTML=`<form class="lockf"><h1>myTrip</h1><p class="note">Enter your passcode to open your trips.</p>
+  <input type="password" inputmode="numeric" autocomplete="current-password" id="pin" aria-label="Passcode" placeholder="Passcode" required>
+  <p class="note" id="pinErr" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Unlock</button>
+  <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot passcode?</button></form>`;document.body.append(d);
+  const f=d.querySelector('form');setTimeout(()=>d.querySelector('#pin').focus(),50);
+  f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('.pri');b.textContent='Unlocking…';b.disabled=true;
+    try{await unlock(d.querySelector('#pin').value);d.remove();start()}catch(err){d.querySelector('#pinErr').textContent='Wrong passcode. Try again.';d.querySelector('#pin').value='';b.textContent='Unlock';b.disabled=false}});
+  d.querySelector('#forgot').onclick=()=>{d.querySelector('#pinErr').innerHTML='Your trips are encrypted with the passcode, so they can’t be recovered without it. <button type="button" class="danger" id="wipe" style="margin-top:8px">Erase all trips and start over</button>';
+    d.querySelector('#wipe').onclick=()=>{d.querySelector('#pinErr').innerHTML='Tap again to erase everything. <button type="button" class="danger" id="wipe2">Yes, erase all trips</button>';d.querySelector('#wipe2').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}}}
+function pinDlg(){const on=!!CK;
+  openDlg(`<h2>Passcode lock</h2><p class="note">${on?'myTrip asks for your passcode every time it opens, and your trips are stored encrypted on this phone.':'Set a passcode so only you can open myTrip on this phone. Your trips will be stored encrypted.'}</p>
+  ${F('p1',on?'New passcode':'Passcode','','password','inputmode="numeric" minlength="4" autocomplete="new-password"'+(on?'':' required'))}${F('p2','Type it again','','password','inputmode="numeric" autocomplete="new-password"'+(on?'':' required'))}
+  <p class="note">If you forget it, your trips can't be recovered. Download a backup now and then from myTrip.</p>
+  <div class="acts">${on?'<button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Turn off lock</button>':''}<button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${on?'Change passcode':'Turn on lock'}</button></div>`,fd=>{
+    const a=fd.get('p1'),b=fd.get('p2');if(a.length<4){toast('Use at least 4 digits');return false}if(a!==b){toast('The two passcodes don’t match');return false}
+    setPin(a).then(()=>toast(on?'Passcode changed':'Passcode lock is on'),()=>toast('This browser can’t encrypt. Lock not set.'));})}
+let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(CK&&!liveTrip()&&hidAt&&Date.now()-hidAt>5*60e3)location.reload()});
+function start(){if(liveTrip())watch();render(true)}
+if(ENC)lockScreen();else start();
 }
 </script>
 </body>
