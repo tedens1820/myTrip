@@ -34,7 +34,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
 label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
 .app{display:block}
-#map{height:36vh;min-height:220px;background:var(--card);z-index:1}
+#map{display:none;background:var(--card);z-index:1}
+#smap{height:46vh;min-height:240px;margin:-20px -18px 14px;background:var(--card);border-radius:20px 20px 0 0}
+dialog.full .mapx{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;z-index:1000;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+dialog.full{max-height:100vh;height:100%;border-radius:0;padding-top:20px}dialog.full #smap{border-radius:0;margin-top:-20px}
 .side{display:flex;flex-direction:column}
 .top{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 header.bar{position:sticky;top:0;z-index:950;background:var(--bg);padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
@@ -103,7 +106,8 @@ dialog h2{font-size:24px;margin-bottom:6px}
 details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 @media(min-width:900px){
  .app{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:100vh}
- #map{height:100vh}.side{height:100vh;overflow-y:auto;border-left:1px solid var(--line)}
+ #map{display:block;height:100vh}
+ dialog.full{max-width:760px;height:92vh;border-radius:16px}dialog.full #smap{border-radius:16px 16px 0 0}.side{height:100vh;overflow-y:auto;border-left:1px solid var(--line)}
  header.bar,.tabs{top:0}.tabs{top:57px}
  .bbar{left:auto;width:440px}
  dialog{width:min(460px,94vw);margin:auto;border-radius:16px}
@@ -248,6 +252,7 @@ const cap=s=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g,' ');
 /* ---------- map ---------- */
 const map=L.map('map',{zoomControl:true}).setView([20,0],2);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const mapOn=()=>$('#map').offsetHeight>0;addEventListener('resize',()=>map.invalidateSize());
 const layer=L.layerGroup().addTo(map);let markers={};
 map.on('click',e=>{if(picking){const f=picking;picking=null;document.body.classList.remove('picking');f([e.latlng.lat,e.latlng.lng])}});
 function visStops(t){return t.stops.filter(s=>(dayF==='all'||s.s.slice(0,10)===dayF)&&(s.manual||mins(s.s,s.e)>=(t.minMin??5)))}
@@ -260,7 +265,7 @@ function drawMap(fit){
   st.forEach(s=>{const n=all[s.id];
     const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:`<div class="pin${s.manual?' m':''}${openStop===s.id?' sel':''}">${n}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layer);
     m.bindTooltip(esc(s.name||'Unnamed place')+' · '+hm(s.s));m.on('click',()=>{openStop=s.id;tab='stops';render();scrollToStop(s.id)});markers[s.id]=m});
-  if(fit){const b=st.map(s=>[s.lat,s.lng]).concat(pts.map(p=>[p[0],p[1]]));if(b.length)map.fitBounds(b,{padding:[30,30],maxZoom:15})}
+  if(fit){const b=st.map(s=>[s.lat,s.lng]).concat(pts.map(p=>[p[0],p[1]]));if(b.length&&mapOn())map.fitBounds(b,{padding:[30,30],maxZoom:15})}
 }
 function numbering(t){const o={};t.stops.filter(s=>s.manual||mins(s.s,s.e)>=(t.minMin??5)).forEach((s,i)=>o[s.id]=i+1);return o}
 function scrollToStop(id){setTimeout(()=>{const el=document.querySelector(`[data-stop="${id}"]`);el&&el.scrollIntoView({block:'nearest',behavior:'smooth'})},30)}
@@ -290,7 +295,7 @@ function stopsHTML(t,days){
   const nums=numbering(t);const st=visStops(t);
   if(!t.stops.length)return`<div class="empty"><h2>No places yet</h2><p class="note">Import your Google Maps Timeline file for ${esc(dayName(t.start))} to ${esc(dayName(t.end))}, or add places by hand.</p><div class="row" style="margin-top:14px"><button class="pri" data-act="import">Import Timeline file</button><button data-act="addPlace">Add a place</button></div><p class="note" style="margin-top:14px">Not sure how to get the file? See the Import help tab.</p></div>`;
   const unnamed=t.stops.filter(s=>!s.name).length;
-  let h=`<div class="row" style="margin-top:12px"><button data-act="import">Import Timeline</button>${unnamed?`<button data-act="names">Look up ${unnamed} place names</button>`:''}</div>`;
+  let h=`<div class="row" style="margin-top:12px"><button class="pri" data-act="summary">View trip on map</button><button data-act="import">Import Timeline</button>${unnamed?`<button data-act="names">Look up ${unnamed} place names</button>`:''}</div>`;
   for(const d of days){if(dayF!=='all'&&d!==dayF)continue;
     const ds=st.filter(s=>s.s.slice(0,10)===d);const dayExp=t.exp.filter(e=>e.day===d);
     h+=`<div class="day"><h3>${esc(dayName(d))}</h3><small>${ds.length} places · ${money(dayExp.reduce((a,e)=>a+ +e.amt,0))}</small></div>`;
@@ -374,16 +379,16 @@ function expDlg(e,stopId,cat){const t=trip();const isNew=!e;
     if(isNew)t.exp.push(o);save();render()});
   form.dataset.exp=isNew?'':e.id;
 }
-function placeDlg(pre){const t=trip();pre=pre||{};
+function placeDlg(pre){const t=trip();pre=pre||{};pre.addr=pre.addr||'';
   const day=dayF!=='all'?dayF:(t.start<=todayStr()&&todayStr()<=t.end?todayStr():t.start);
   openDlg(`<h2>Add a place</h2><label for="f_q">Search</label><div class="row"><input id="f_q" placeholder="Town, landmark, address" style="flex:1"><button type="button" data-act="search">Search</button></div><div class="res" id="res"></div>
-  <p class="note">Or <button type="button" class="ghost" data-act="pick" style="padding:0;min-height:0;color:var(--sky)">tap the map to drop a pin</button>${pre.lat?` · Pin set at ${pre.lat.toFixed(4)}, ${pre.lng.toFixed(4)}`:''}</p>
+  <div class="row" style="margin-top:10px"><button type="button" data-act="useLoc">Use my location</button>${mapOn()?'<button type="button" class="ghost" data-act="pick">Tap the map</button>':''}</div>${pre.lat?`<p class="note">Location set: ${esc(pre.name||pre.addr.split(',')[0]||(pre.lat.toFixed(4)+', '+pre.lng.toFixed(4)))}</p>`:''}
   <input type="hidden" name="lat" value="${pre.lat??''}"><input type="hidden" name="lng" value="${pre.lng??''}">
   ${F('name','Name',pre.name||'')}<div class="two"><div>${F('day','Day',pre.day||day,'date','required')}</div><div class="two"><div>${F('s','Arrive',pre.s||'12:00','time')}</div><div>${F('e','Leave',pre.e||'13:00','time')}</div></div></div>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Add place</button></div>`,fd=>{
     const v=Object.fromEntries(fd);if(!v.lat){toast('Search for a place or tap the map first');return false}
     const s={id:uid(),manual:true,lat:+v.lat,lng:+v.lng,pid:'',name:v.name.trim(),addr:pre.addr||'',s:v.day+'T'+(v.s||'12:00'),e:v.day+'T'+(v.e||v.s||'12:00'),note:''};
-    if(s.e<s.s)s.e=s.s;t.stops.push(s);t.stops.sort((a,b)=>a.s<b.s?-1:1);openStop=s.id;save();render();map.setView([s.lat,s.lng],Math.max(map.getZoom(),13));scrollToStop(s.id)});
+    if(s.e<s.s)s.e=s.s;t.stops.push(s);t.stops.sort((a,b)=>a.s<b.s?-1:1);openStop=s.id;save();render();mapOn()&&map.setView([s.lat,s.lng],Math.max(map.getZoom(),13));scrollToStop(s.id)});
   form._pre=pre;
 }
 function curPlaceVals(){const fd=Object.fromEntries(new FormData(form));return{...form._pre,name:fd.name,day:fd.day,s:fd.s,e:fd.e,lat:fd.lat?+fd.lat:undefined,lng:fd.lng?+fd.lng:undefined}}
@@ -426,7 +431,7 @@ async function nameOne(t,s){try{const r=await osm(`reverse?lat=${s.lat}&lon=${s.
 async function stopHere(t,label){toast('Getting your location…');
   try{const c=await here();const w=nowW();addPt(t,c);
     const s={id:uid(),manual:true,live:true,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),pid:'',name:label||'',addr:'',s:w,e:w,note:''};
-    t.stops.push(s);t.stops.sort((a,b)=>a.s<b.s?-1:1);if(t.end<w.slice(0,10))t.end=w.slice(0,10);save();render();map.setView([s.lat,s.lng],15);nameOne(t,s);return s}
+    t.stops.push(s);t.stops.sort((a,b)=>a.s<b.s?-1:1);if(t.end<w.slice(0,10))t.end=w.slice(0,10);save();render();mapOn()&&map.setView([s.lat,s.lng],15);nameOne(t,s);return s}
   catch(e){toast(e.code===1?'Location is blocked. Allow location for this site in your browser settings.':'Could not get your location. Try again, or add the place by hand.');return null}}
 function startDlg(){
   openDlg(`<h2>Start a trip</h2>${F('name','Trip name','','text','placeholder="e.g. Weekend drive" required')}${F('dest','Where to? (optional)','','text','placeholder="Destination for navigation"')}
@@ -448,9 +453,9 @@ function endTrip(){const t=liveTrip();if(!t)return;const s=t.stops.find(x=>x.id=
 function summary(t){const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);const by={};t.exp.forEach(e=>by[e.cat]=(by[e.cat]||0)+ +e.amt);const mx=Math.max(...Object.values(by),1);
   const st=t.stops.filter(s=>s.manual||mins(s.s,s.e)>=(t.minMin??5));const nums=numbering(t);const multi=t.end!==t.start;
   const places=st.map(s=>{const sp=t.exp.filter(e=>e.stop===s.id).reduce((a,e)=>a+ +e.amt,0);const m=mins(s.s,s.e);
-    return`<div class="pl"><div class="num${s.manual?' m':''}">${nums[s.id]}</div><div><div style="font-weight:600;overflow-wrap:anywhere">${esc(s.name||'Unnamed place')}</div><div class="note">${multi?esc(dayName(s.s.slice(0,10)))+' · ':''}${hm(s.s)}${m?'–'+hm(s.e)+' · '+dur(m):''}</div></div><div style="white-space:nowrap;font-weight:600">${sp?money(sp,t):''}</div></div>`}).join('');
+    return`<div class="pl" data-act="focusPl" data-id="${s.id}" style="cursor:pointer"><div class="num${s.manual?' m':''}">${nums[s.id]}</div><div><div style="font-weight:600;overflow-wrap:anywhere">${esc(s.name||'Unnamed place')}</div><div class="note">${multi?esc(dayName(s.s.slice(0,10)))+' · ':''}${hm(s.s)}${m?'–'+hm(s.e)+' · '+dur(m):''}</div></div><div style="white-space:nowrap;font-weight:600">${sp?money(sp,t):''}</div></div>`}).join('');
   const loose=t.exp.filter(e=>!e.stop);
-  openDlg(`<h2>${esc(t.name)}</h2><p class="note">${esc(dayName(t.start))}${multi?' to '+esc(dayName(t.end)):''} · ${st.length} places${t.began&&t.ended?' · '+dur(Math.round((t.ended-t.began)/60000)):''}${t.live?' · recording now':''}</p>
+  openDlg(`<button value="cancel" formnovalidate class="mapx">Close</button><div id="smap" role="region" aria-label="Map of the whole trip"></div><h2>${esc(t.name)}</h2><p class="note">${esc(dayName(t.start))}${multi?' to '+esc(dayName(t.end)):''} · ${st.length} places${t.began&&t.ended?' · '+dur(Math.round((t.ended-t.began)/60000)):''}${t.live?' · recording now':''}</p>
   <div class="two" style="margin:12px 0"><div class="stat"><b style="font-size:32px">${fmtD(distOf(t).v)}</b><span>${distOf(t).odo?'by odometer':'driven'}</span></div><div class="stat"><b style="font-size:32px">${money(tot,t)}</b><span>total spent</span></div></div>
   <h3 style="margin-top:16px">Spending by category</h3>
   ${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${money(v,t)}</span></div>`).join('')||'<p class="note">No expenses logged.</p>'}
@@ -458,7 +463,16 @@ function summary(t){const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);const by={};t.exp
   <h3 style="margin:16px 0 4px">Places</h3>${places||'<p class="note">No places yet.</p>'}
   ${loose.length?'<h3 style="margin:16px 0 4px">Other expenses</h3>'+loose.map(e=>`<div class="exp"><span>${esc(e.cat)}${e.note?' · '+esc(e.note):''}${multi?' · '+esc(dayName(e.day)):''}</span><span>${money(e.amt,t)}</span></div>`).join(''):''}
   <p class="note" style="margin-top:14px">Distance without odometer readings is measured between the spots you paused and wherever the app was open, so it can run short. Importing your Google Timeline for these dates fills in the real road.</p>
-  <div class="acts"><button type="button" data-act="editTripId" data-id="${esc(t.id)}">Edit trip</button><button type="button" data-act="import">Import Timeline</button><button class="pri" value="cancel">Close</button></div>`,null,'half')}
+  <div class="acts"><button type="button" data-act="editTripId" data-id="${esc(t.id)}">Edit trip</button><button type="button" data-act="import">Import Timeline</button><button class="pri" value="cancel">Close</button></div>`,null,'full');setTimeout(()=>tripMap(t),60)}
+let smap=null;
+function tripMap(t){const el=document.getElementById('smap');if(!el)return;if(smap){smap.remove();smap=null}
+  smap=L.map(el,{zoomControl:true,attributionControl:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(smap);
+  const nums=numbering(t);const b=[];let seg=[];const flush=()=>{if(seg.length>1)L.polyline(seg,{color:'#ff5a1f',weight:5,opacity:.85}).addTo(smap);seg=[]};
+  t.path.forEach((p,i)=>{const l=t.path[i-1];if(l&&(p[2]-l[2]>3*3600e3||km(l,p)>150)){flush();L.polyline([[l[0],l[1]],[p[0],p[1]]],{color:'#2b7de9',weight:3,dashArray:'6 8'}).addTo(smap)}seg.push([p[0],p[1]]);b.push([p[0],p[1]])});flush();
+  smap._pins={};
+  t.stops.filter(s=>nums[s.id]).forEach(s=>{b.push([s.lat,s.lng]);const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:`<div class="pin${s.manual?' m':''}">${nums[s.id]}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(smap);m.bindTooltip(esc(s.name||'Unnamed place')+' · '+hm(s.s));smap._pins[s.id]=m});
+  if(b.length)smap.fitBounds(b,{padding:[28,28],maxZoom:15});else smap.setView([20,0],2)}
+dlg.addEventListener('close',()=>{if(smap){smap.remove();smap=null}});
 let watchId=null;
 function watch(){if(watchId!=null||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(p=>{const t=liveTrip();if(!t)return unwatch();if(p.coords.accuracy>200)return;const n=t.path.length;addPt(t,p.coords);if(t.path.length!==n){save();if(!dlg.open)drawMap()}},()=>{},{enableHighAccuracy:true,maximumAge:10000})}
 function unwatch(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null}
@@ -478,7 +492,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
   if(b.dataset.tab){tab=b.dataset.tab;render();return}
   if(b.dataset.day){dayF=b.dataset.day;render(true);return}
   const a=b.dataset.act;
-  if(!a){if(e.target.closest('[data-det]'))return;const id=b.dataset.stop;openStop=openStop===id?null:id;render();if(openStop){const s=t.stops.find(x=>x.id===id);map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}return}
+  if(!a){if(e.target.closest('[data-det]'))return;const id=b.dataset.stop;openStop=openStop===id?null:id;render();if(openStop){const s=t.stops.find(x=>x.id===id);mapOn()&&map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}return}
   const stopEl=b.closest('[data-stop]'),sid=stopEl&&stopEl.dataset.stop;
   ({startTrip:startDlg,pause:pauseHere,resume,endTrip:()=>{const lt=liveTrip();openDlg(`<h2>Stop this trip?</h2>${lt.odo?F('odoE','Odometer now (optional)','','number','min="0" step="0.1"'):''}<p class="note">You'll see your places, ${U()==='mi'?'miles':'kilometres'}, fuel economy and spending.</p><div class="acts"><button type="button" class="danger" data-act="delTripId" data-id="${esc(lt.id)}" style="margin-right:auto">Delete whole trip</button><button value="cancel" formnovalidate>Keep recording</button><button class="pri" value="ok">Stop trip</button></div>`,fd=>{const e=+fd.get('odoE');if(lt.odo&&e>lt.odo.start)lt.odo.end=e;setTimeout(endTrip,0)})},nav:()=>openNav(liveTrip()),
     quick:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop,b.dataset.cat)},
@@ -495,11 +509,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     clearPath:()=>{if(confirm('Remove the imported route line for this trip? Places and expenses stay.')){t.path=[];save();dlg.close();render()}},
     delTrip:()=>delTrip(t.id),delTripId:()=>delTrip(b.dataset.id),
     editTripId:()=>{const x=S.trips.find(y=>y.id===b.dataset.id);x&&tripDlg(x)},
+    focusPl:()=>{if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
     viewTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;tab='stops';save();dlg.close();render(true);summary(trip())},
     openTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;save();dlg.close();render(true)},
     search:async()=>{const q=$('#f_q').value.trim();if(!q)return;const box=$('#res');box.textContent='Searching…';
       try{const r=await osm('search?limit=6&q='+encodeURIComponent(q));box.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-act="pickRes" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">No matches</p>';box._r=r}catch(err){box.textContent='Search failed. Check your connection, or tap the map instead.'}},
-    pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});map.setView([+x.lat,+x.lon],15)},
+    pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});mapOn()&&map.setView([+x.lat,+x.lon],15)},
+    useLoc:async()=>{const v=curPlaceVals();toast('Getting your location…');try{const c=await here();const pre={...v,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),addr:''};try{const r=await osm(`reverse?lat=${pre.lat}&lon=${pre.lng}&zoom=18`);const a=r.address||{};pre.addr=r.display_name||'';if(!pre.name)pre.name=r.name||a.amenity||a.shop||a.road||a.town||a.city||''}catch(e){}placeDlg(pre)}catch(e){toast('Could not get your location. Allow location for this site, or search instead.')}},
     pick:()=>{const v=curPlaceVals();dlg.close();document.body.classList.add('picking');toast('Tap the map where the place is');picking=p=>{placeDlg({...v,lat:p[0],lng:p[1]})}}
   })[a]?.();
 });
