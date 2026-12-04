@@ -112,7 +112,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 </style>
 </head>
 <body>
-<header class="bar"><select id="tripSel" aria-label="Choose trip"></select><button id="tripsBtn">My trips</button><button id="tripEdit">Edit</button></header>
+<header class="bar"><select id="tripSel" aria-label="Choose trip"></select><button id="tripsBtn">myTrip</button><button id="tripEdit">Edit</button></header>
 <div class="app">
   <div id="map" role="region" aria-label="Trip map"></div>
   <div class="side">
@@ -272,9 +272,9 @@ function render(fit){
   $('#tripSel').innerHTML=(S.trips.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc(x.live?'● ':'')}${esc(x.name)}</option>`).join('')||'<option value="">myTrip</option>')+'<option value="__new">+ Plan a trip by dates…</option>';
   $('#bbar').innerHTML=barHTML(t);
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
-  $('#tripEdit').disabled=!t;
+  $('#tripEdit').style.display=t?'':'none';
   if(!t){$('#stats').innerHTML='';$('#days').innerHTML='';
-    $('#pane').innerHTML=tab==='help'?helpHTML():`<div class="empty"><h2>Record every place, stop and spend on one map</h2><p class="note">Tap <b>Start a trip</b> before you drive. It opens your navigation app; come back and tap <b>Pause here</b> at each stop and log fuel, food and drinks. Tap <b>Stop</b> at the end to see miles, fuel economy and spending. Everything stays on this phone.</p><div class="row" style="margin-top:16px"><button data-act="newTrip">Plan a past trip by dates</button><button data-act="sample">Try a sample trip</button></div></div>`;
+    $('#pane').innerHTML=tab==='help'?helpHTML():`<div class="empty"><h2>Record every place, stop and spend on one map</h2><p class="note">Tap <b>Start a trip</b> before you drive. It opens your navigation app; come back and tap <b>Pause here</b> at each stop and log fuel, food and drinks. Tap <b>Stop</b> at the end to see miles, fuel economy and spending. Everything stays on this phone.</p><div class="row" style="margin-top:16px"><button data-act="newTrip">Plan a past trip by dates</button><button data-act="trips">myTrip: all my trips</button></div></div>`;
     drawMap();return}
   const days=dayList(t);if(dayF!=='all'&&!days.includes(dayF))dayF='all';
   const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);
@@ -355,7 +355,7 @@ function tripsDlg(){
     const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);const n=numberingCount(t);
     h+=`<div class="trow2" data-act="viewTrip" data-id="${esc(t.id)}" role="button" tabindex="0"><div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</span></div>
       <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`}
-  openDlg(`<h2>My trips</h2><p class="note">Every trip is saved on this phone automatically. Tap one to see all its details.</p>${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="acts"><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
+  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="acts"><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   if(!confirm('Delete the whole trip "'+t.name+'"? All its places, route and expenses will be removed. This cannot be undone.'))return;
   if(t.live)unwatch();S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')}
@@ -410,13 +410,6 @@ $('#fileTL').addEventListener('change',async e=>{const t=trip();let added=0,pts=
   else toast('No Timeline places found in that file')});
 $('#fileBK').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.trips))throw 0;
   let n=0;for(const t of j.trips){const i=S.trips.findIndex(x=>x.id===t.id);if(i>=0)S.trips[i]=t;else S.trips.push(t);n++}S.cur=j.trips[0]?.id||S.cur;save();dlg.open&&dlg.close();render(true);toast('Restored '+n+' trips')}catch(err){toast('That is not a myTrip backup')}});
-
-/* ---------- sample ---------- */
-function sample(){const d=todayStr();const id=uid();const P=[[38.6916,-9.2160,'Belém Tower','09:10','10:05'],[38.6979,-9.2063,'Pastéis de Belém','10:20','10:55'],[38.7139,-9.1334,'Praça do Comércio','11:40','12:20'],[38.7139,-9.1295,'Lunch in Alfama','12:45','13:50'],[38.7139,-9.1260,'São Jorge Castle','14:10','15:30'],[38.7106,-9.1453,'Miradouro de São Pedro','16:20','16:50']];
-  const stops=P.map(p=>({id:uid(),lat:p[0],lng:p[1],pid:'',name:p[2],addr:'Lisbon',s:d+'T'+p[3],e:d+'T'+p[4],note:''}));
-  const path=[];P.forEach((p,i)=>{if(!i)return;const a=P[i-1];for(let k=0;k<=6;k++){const f=k/6;path.push([a[0]+(p[0]-a[0])*f+Math.sin(f*Math.PI)*0.002,a[1]+(p[1]-a[1])*f,Date.parse(d+'T'+a[4]+':00Z')+k*60000*6,d])}});
-  const exp=[[1,'Food',6.4,'Pastries and coffee'],[3,'Food',24.5,'Lunch'],[4,'Tickets',15,'Castle entry'],[null,'Transport',12.8,'Tram day pass']].map(([i,c,a,n])=>({id:uid(),stop:i==null?null:stops[i].id,day:d,cat:c,amt:a,note:n}));
-  S.trips.push({id,name:'Sample: Lisbon day out',start:d,end:d,cur:'EUR',minMin:5,stops,path,exp});S.cur=id;save();render(true)}
 
 /* ---------- live trip: start, pause here, resume, stop ---------- */
 const nowW=()=>{const t=Date.now();return new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16)};
@@ -489,7 +482,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
   const stopEl=b.closest('[data-stop]'),sid=stopEl&&stopEl.dataset.stop;
   ({startTrip:startDlg,pause:pauseHere,resume,endTrip:()=>{const lt=liveTrip();openDlg(`<h2>Stop this trip?</h2>${lt.odo?F('odoE','Odometer now (optional)','','number','min="0" step="0.1"'):''}<p class="note">You'll see your places, ${U()==='mi'?'miles':'kilometres'}, fuel economy and spending.</p><div class="acts"><button type="button" class="danger" data-act="delTripId" data-id="${esc(lt.id)}" style="margin-right:auto">Delete whole trip</button><button value="cancel" formnovalidate>Keep recording</button><button class="pri" value="ok">Stop trip</button></div>`,fd=>{const e=+fd.get('odoE');if(lt.odo&&e>lt.odo.start)lt.odo.end=e;setTimeout(endTrip,0)})},nav:()=>openNav(liveTrip()),
     quick:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop,b.dataset.cat)},
-    newTrip:()=>tripDlg(),addExp:()=>expDlg(),expLive:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop)},summary:()=>summary(t),sample,import:()=>{dlg.open&&dlg.close();$('#fileTL').click()},addPlace:()=>placeDlg(),names:lookupNames,
+    newTrip:()=>tripDlg(),trips:tripsDlg,addExp:()=>expDlg(),expLive:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop)},summary:()=>summary(t),import:()=>{dlg.open&&dlg.close();$('#fileTL').click()},addPlace:()=>placeDlg(),names:lookupNames,
     expStop:()=>expDlg(null,sid),
     delStop:()=>{if(!confirm('Delete this place and its expenses?'))return;t.stops=t.stops.filter(x=>x.id!==sid);t.exp=t.exp.filter(x=>x.stop!==sid);openStop=null;save();render()},
     editExp:()=>{const id=b.closest('[data-exp]').dataset.exp;expDlg(t.exp.find(x=>x.id===id))},
