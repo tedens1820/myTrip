@@ -71,6 +71,8 @@ header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:A
 .empty h2{font-size:clamp(28px,4vw,40px);margin-bottom:10px;text-wrap:balance}
 .bbar{position:fixed;left:0;right:0;bottom:0;z-index:960;display:flex;gap:8px;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.08)}
 .bbar button{flex:1;min-height:54px;font-size:16px;padding:0 8px}.bbar button.pri{flex:1.6;font-size:17px}
+.danger{color:#d4281c;border-color:#d4281c;background:transparent}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.trow .nm{font-weight:600;overflow-wrap:anywhere}.trow button{min-height:40px;padding:0 10px}
 .bbar button.go{background:var(--sky);border-color:var(--sky);color:#fff}
 dialog{border:0;border-radius:20px 20px 0 0;padding:20px 18px;padding-bottom:max(20px,env(safe-area-inset-bottom));width:100%;max-width:100%;margin:auto 0 0;max-height:92vh;overflow-y:auto;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(10,12,15,.45)}
@@ -104,7 +106,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 </style>
 </head>
 <body>
-<header class="bar"><select id="tripSel" aria-label="Choose trip"></select><button id="tripEdit">Settings</button></header>
+<header class="bar"><select id="tripSel" aria-label="Choose trip"></select><button id="tripsBtn">My trips</button><button id="tripEdit">Edit</button></header>
 <div class="app">
   <div id="map" role="region" aria-label="Trip map"></div>
   <div class="side">
@@ -264,7 +266,7 @@ function render(fit){
   $('#tripSel').innerHTML=(S.trips.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc(x.live?'● ':'')}${esc(x.name)}</option>`).join('')||'<option value="">myTrip</option>')+'<option value="__new">+ Plan a trip by dates…</option>';
   $('#bbar').innerHTML=barHTML(t);
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
-  $('#tripEdit').disabled=!t;
+  $('#tripEdit').disabled=!t;$('#tripsBtn').style.display=S.trips.length?'':'none';
   if(!t){$('#stats').innerHTML='';$('#days').innerHTML='';
     $('#pane').innerHTML=tab==='help'?helpHTML():`<div class="empty"><h2>Record every place, stop and spend on one map</h2><p class="note">Tap <b>Start a trip</b> before you drive. It opens your navigation app; come back and tap <b>Pause here</b> at each stop and log fuel, food and drinks. Tap <b>Stop</b> at the end to see miles, fuel economy and spending. Everything stays on this phone.</p><div class="row" style="margin-top:16px"><button data-act="newTrip">Plan a past trip by dates</button><button data-act="sample">Try a sample trip</button></div></div>`;
     drawMap();return}
@@ -289,6 +291,7 @@ function stopsHTML(t,days){
     for(const s of ds){const ex=t.exp.filter(e=>e.stop===s.id);const m=mins(s.s,s.e);
       h+=`<div class="stop" data-stop="${s.id}"><div class="num${s.manual?' m':''}">${nums[s.id]}</div><div><div class="nm">${esc(s.name||'Unnamed place')}</div><div class="meta">${hm(s.s)}${m?'–'+hm(s.e)+' · '+dur(m):''}${s.addr?' · '+esc(s.addr.split(',').slice(0,2).join(',')):''}</div></div><div class="amt">${ex.length?money(ex.reduce((a,e)=>a+ +e.amt,0)):''}</div>`;
       if(openStop===s.id)h+=`<div class="det" data-det><label for="n_${s.id}">Name</label><input id="n_${s.id}" data-f="name" value="${esc(s.name)}" placeholder="e.g. Lunch at the harbour">
+        <div class="two"><div><label for="d_${s.id}">Day</label><input id="d_${s.id}" type="date" data-f="day" value="${s.s.slice(0,10)}"></div><div class="two"><div><label for="a_${s.id}">Arrive</label><input id="a_${s.id}" type="time" data-f="st" value="${hm(s.s)}"></div><div><label for="l_${s.id}">Leave</label><input id="l_${s.id}" type="time" data-f="et" value="${hm(s.e)}"></div></div></div>
         <label for="o_${s.id}">Notes</label><textarea id="o_${s.id}" data-f="note" rows="2">${esc(s.note)}</textarea>
         ${ex.map(e=>expRow(e)).join('')}
         <div class="row" style="margin-top:10px"><button class="pri" data-act="expStop">+ Expense here</button><a class="note" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}${s.pid?'&query_place_id='+encodeURIComponent(s.pid):''}" target="_blank" rel="noopener">Open in Google Maps</a><button class="ghost" data-act="delStop">Delete place</button></div></div>`;
@@ -328,17 +331,24 @@ function openDlg(html,ok){form.innerHTML=html;onOK=ok;dlg.showModal();const f=fo
 form.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.value==='ok'&&onOK){e.preventDefault();if(onOK(new FormData(form),b)!==false)dlg.close()}});
 const F=(n,l,v,type='text',x='')=>`<label for="f_${n}">${l}</label><input id="f_${n}" name="${n}" type="${type}" value="${esc(v)}" ${x}>`;
 function tripDlg(t){const isNew=!t;t=t||{name:'',start:todayStr(),end:todayStr(),cur:guessCur(),minMin:5};
-  openDlg(`<h2>${isNew?'New trip':'Trip settings'}</h2>${F('name','Trip name',t.name,'text','required placeholder="e.g. Coastal road trip"')}<div class="two"><div>${F('start','First day',t.start,'date','required')}</div><div>${F('end','Last day',t.end,'date','required')}</div></div><div class="two"><div>${F('cur','Currency code',t.cur,'text','maxlength="3" required')}</div><div>${F('minMin','Hide stops shorter than (min)',t.minMin??5,'number','min="0"')}</div></div>
+  openDlg(`<h2>${isNew?'New trip':'Edit trip'}</h2>${F('name','Trip name',t.name,'text','required placeholder="e.g. Coastal road trip"')}<div class="two"><div>${F('start','First day',t.start,'date','required')}</div><div>${F('end','Last day',t.end,'date','required')}</div></div><div class="two"><div>${F('cur','Currency code',t.cur,'text','maxlength="3" required')}</div><div>${F('minMin','Hide stops shorter than (min)',t.minMin??5,'number','min="0"')}</div></div>
   <details${isNew?'':' open'}><summary>Vehicle and units (all trips)</summary><div class="two"><div><label for="f_units">Distance</label><select id="f_units" name="units"><option value="mi"${U()==='mi'?' selected':''}>Miles, gallons, mpg</option><option value="km"${U()==='km'?' selected':''}>Kilometres, litres, km/L</option></select></div><div>${F('vname','Vehicle',V().name||'','text','placeholder="e.g. 2021 Honda CR-V"')}</div></div>
   <div class="two"><div>${F('rated','Rated economy ('+(U()==='mi'?'mpg':'km/L')+')',V().rated||'','number','step="0.1" min="0"')}</div><div>${F('price','Usual fuel price per '+(U()==='mi'?'gallon':'litre'),V().price||'','number','step="0.001" min="0"')}</div></div></details>
   ${isNew?'':`<details><summary>Odometer for this trip (optional, most accurate distance)</summary><div class="two"><div>${F('odoS','At start',(t.odo||{}).start??'','number','min="0" step="0.1"')}</div><div>${F('odoE','At end',(t.odo||{}).end??'','number','min="0" step="0.1"')}</div></div></details>`}
   ${isNew?'':`<details><summary>Backup and data</summary><div class="row"><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button><button type="button" data-act="copyBackup">Copy backup</button></div><div class="row" style="margin-top:8px"><button type="button" data-act="clearPath">Clear imported route</button><button type="button" data-act="delTrip">Delete this trip</button></div></details>`}
-  <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${isNew?'Create trip':'Save'}</button></div>`,fd=>{
+  <div class="acts">${isNew?'':`<button type="button" class="danger" data-act="delTripId" data-id="${esc(t.id)}" style="margin-right:auto">Delete whole trip</button>`}<button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${isNew?'Create trip':'Save'}</button></div>`,fd=>{
     const v=Object.fromEntries(fd);if(v.end<v.start){toast('Last day is before the first day');return false}
     const o=isNew?{id:uid(),stops:[],path:[],exp:[]}:t;Object.assign(o,{name:v.name.trim()||'My trip',start:v.start,end:v.end,cur:v.cur.toUpperCase().trim()||'USD',minMin:+v.minMin||0});
     S.units=v.units;S.veh={name:v.vname.trim(),rated:+v.rated||0,price:+v.price||0};
     if(!isNew)o.odo=v.odoS||v.odoE?{start:+v.odoS||0,end:+v.odoE||0}:undefined;
     if(isNew){S.trips.push(o);S.cur=o.id}save();render(true)})}
+function tripsDlg(){
+  const rows=S.trips.slice().sort((a,b)=>a.start<b.start?1:-1).map(t=>{const tot=t.exp.reduce((a,e)=>a+ +e.amt,0);
+    return`<div class="trow"><div data-act="openTrip" data-id="${esc(t.id)}" style="cursor:pointer"><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${esc(dayName(t.start))}${t.end!==t.start?' to '+esc(dayName(t.end)):''} · ${t.stops.length} places · ${money(tot,t)}</div></div><button type="button" data-act="editTripId" data-id="${esc(t.id)}">Edit</button><button type="button" class="danger" data-act="delTripId" data-id="${esc(t.id)}">Delete</button></div>`}).join('');
+  openDlg(`<h2>My trips</h2>${rows||'<p class="note">No trips yet.</p>'}<div class="acts"><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
+function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
+  if(!confirm('Delete the whole trip "'+t.name+'"? All its places, route and expenses will be removed. This cannot be undone.'))return;
+  if(t.live)unwatch();S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')}
 function guessCur(){try{const r=(new Intl.Locale(navigator.language).maximize().region)||'';return{IN:'INR',GB:'GBP',US:'USD',CA:'CAD',AU:'AUD',AE:'AED',JP:'JPY',DE:'EUR',FR:'EUR',ES:'EUR',IT:'EUR',NL:'EUR',IE:'EUR',SG:'SGD'}[r]||'USD'}catch(e){return'USD'}}
 function expDlg(e,stopId,cat){const t=trip();const isNew=!e;
   const s=stopId?t.stops.find(x=>x.id===stopId):null;
@@ -462,7 +472,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
   const a=b.dataset.act;
   if(!a){if(e.target.closest('[data-det]'))return;const id=b.dataset.stop;openStop=openStop===id?null:id;render();if(openStop){const s=t.stops.find(x=>x.id===id);map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}return}
   const stopEl=b.closest('[data-stop]'),sid=stopEl&&stopEl.dataset.stop;
-  ({startTrip:startDlg,pause:pauseHere,resume,endTrip:()=>{const lt=liveTrip();openDlg(`<h2>Stop this trip?</h2>${lt.odo?F('odoE','Odometer now (optional)','','number','min="0" step="0.1"'):''}<p class="note">You'll see your places, ${U()==='mi'?'miles':'kilometres'}, fuel economy and spending.</p><div class="acts"><button value="cancel" formnovalidate>Keep recording</button><button class="pri" value="ok">Stop trip</button></div>`,fd=>{const e=+fd.get('odoE');if(lt.odo&&e>lt.odo.start)lt.odo.end=e;setTimeout(endTrip,0)})},nav:()=>openNav(liveTrip()),
+  ({startTrip:startDlg,pause:pauseHere,resume,endTrip:()=>{const lt=liveTrip();openDlg(`<h2>Stop this trip?</h2>${lt.odo?F('odoE','Odometer now (optional)','','number','min="0" step="0.1"'):''}<p class="note">You'll see your places, ${U()==='mi'?'miles':'kilometres'}, fuel economy and spending.</p><div class="acts"><button type="button" class="danger" data-act="delTripId" data-id="${esc(lt.id)}" style="margin-right:auto">Delete whole trip</button><button value="cancel" formnovalidate>Keep recording</button><button class="pri" value="ok">Stop trip</button></div>`,fd=>{const e=+fd.get('odoE');if(lt.odo&&e>lt.odo.start)lt.odo.end=e;setTimeout(endTrip,0)})},nav:()=>openNav(liveTrip()),
     quick:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop,b.dataset.cat)},
     newTrip:()=>tripDlg(),addExp:()=>expDlg(),expLive:()=>{const lt=liveTrip();S.cur=lt.id;expDlg(null,lt.live.stop)},summary:()=>summary(t),sample,import:()=>{dlg.open&&dlg.close();$('#fileTL').click()},addPlace:()=>placeDlg(),names:lookupNames,
     expStop:()=>expDlg(null,sid),
@@ -475,7 +485,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     copyBackup:()=>navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
     restore:()=>$('#fileBK').click(),
     clearPath:()=>{if(confirm('Remove the imported route line for this trip? Places and expenses stay.')){t.path=[];save();dlg.close();render()}},
-    delTrip:()=>{if(!confirm('Delete "'+t.name+'" with all its places and expenses?'))return;S.trips=S.trips.filter(x=>x!==t);S.cur=S.trips[0]?.id||null;save();dlg.close();render(true)},
+    delTrip:()=>delTrip(t.id),delTripId:()=>delTrip(b.dataset.id),
+    editTripId:()=>{const x=S.trips.find(y=>y.id===b.dataset.id);x&&tripDlg(x)},
+    openTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;save();dlg.close();render(true)},
     search:async()=>{const q=$('#f_q').value.trim();if(!q)return;const box=$('#res');box.textContent='Searching…';
       try{const r=await osm('search?limit=6&q='+encodeURIComponent(q));box.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-act="pickRes" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">No matches</p>';box._r=r}catch(err){box.textContent='Search failed. Check your connection, or tap the map instead.'}},
     pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});map.setView([+x.lat,+x.lon],15)},
@@ -483,9 +495,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
   })[a]?.();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='f_q'){e.preventDefault();form.querySelector('[data-act=search]').click()}});
-$('#pane').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const s=trip().stops.find(x=>x.id===e.target.closest('[data-stop]').dataset.stop);s[f]=e.target.value.trim();save();render()});
+$('#pane').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const s=trip().stops.find(x=>x.id===e.target.closest('[data-stop]').dataset.stop);const v=e.target.value.trim();
+  if(f==='day'){if(!v)return;const ed=s.e.slice(0,10)>s.s.slice(0,10);s.s=v+s.s.slice(10);s.e=(ed?s.e.slice(0,10):v)+s.e.slice(10);trip().exp.forEach(x=>{if(x.stop===s.id)x.day=v})}
+  else if(f==='st'){if(!v)return;s.s=s.s.slice(0,11)+v;if(s.e<s.s)s.e=s.s}
+  else if(f==='et'){if(!v)return;s.e=s.s.slice(0,11)+v;if(s.e<s.s)s.e=s.s}
+  else s[f]=v;
+  const t=trip();t.stops.sort((a,b)=>a.s<b.s?-1:1);const d=s.s.slice(0,10);if(d<t.start)t.start=d;if(d>t.end)t.end=d;save();render()});
 $('#tripSel').addEventListener('change',e=>{if(e.target.value==='__new'){render();tripDlg();return}if(!e.target.value)return;S.cur=e.target.value;dayF='all';openStop=null;save();render(true)});
-$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());
+$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=tripsDlg;
 
 if(liveTrip())watch();
 render(true);
