@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.tedens1820.mytrip",
+  "appName": "myTrip",
+  "webDir": "www",
+  "server": {
+    "url": "https://tedens1820.github.io/myTrip/",
+    "androidScheme": "https",
+    "errorPath": "error.html"
+  },
+  "android": { "backgroundColor": "#ff5a1f" }
+}

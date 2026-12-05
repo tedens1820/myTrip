@@ -425,7 +425,7 @@ function reportDlg(y){const years=[...new Set(S.trips.map(t=>+t.start.slice(0,4)
   openDlg(`<h2>Mileage report</h2>${years.length>1?`<div class="days" style="padding:8px 0;border:0">${years.map(v=>`<button type="button" class="${v===y?'on':''}" data-act="repYear" data-y="${v}">${v}</button>`).join('')}</div>`:''}
   ${d.rows.length?sumH+tbl:`<p class="note" style="margin-top:12px">No Business, Medical or Charity trips in ${y} yet. Set a trip's type when you start it, or tap Edit on any trip.</p>`}
   ${U()==='mi'?`<p class="note" style="margin-top:12px">Uses the IRS ${y in RATES?y:2026} standard rates: business ${(rateFor(y,'business')*100).toFixed(1)}¢, medical ${(rateFor(y,'medical')*100).toFixed(1)}¢, charity ${(rateFor(y,'charity')*100).toFixed(1)}¢ per mile. Only driving miles count, not flights or walks. This is a record to help with your taxes, not tax advice.</p>`:'<p class="note">Deductions use US mileage rates, so they are shown only when distance is set to miles.</p>'}
-  <div class="acts">${d.rows.length?'<button type="button" data-act="repPrint">Print or save PDF</button><button type="button" data-act="repCsv">Download CSV</button>':''}<button class="pri" value="cancel">Close</button></div>`);form.dataset.y=y}
+  <div class="acts">${d.rows.length?(isNative()?'':'<button type="button" data-act="repPrint">Print or save PDF</button>')+'<button type="button" data-act="repCsv">'+(isNative()?'Share CSV':'Download CSV')+'</button>':''}<button class="pri" value="cancel">Close</button></div>`);form.dataset.y=y}
 function guessCur(){try{const r=(new Intl.Locale(navigator.language).maximize().region)||'';return{IN:'INR',GB:'GBP',US:'USD',CA:'CAD',AU:'AUD',AE:'AED',JP:'JPY',DE:'EUR',FR:'EUR',ES:'EUR',IT:'EUR',NL:'EUR',IE:'EUR',SG:'SGD'}[r]||'USD'}catch(e){return'USD'}}
 function expDlg(e,stopId,cat){const t=trip();const isNew=!e;
   const s=stopId?t.stops.find(x=>x.id===stopId):null;
@@ -496,7 +496,9 @@ async function lookupNames(){const t=trip();if(naming)return;naming=true;const t
   naming=false;toast('Named '+n+' places')}
 
 /* ---------- files ---------- */
-function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const isNative=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+async function nativeShare(name,text){const P=window.Capacitor.Plugins;await P.Filesystem.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});const {uri}=await P.Filesystem.getUri({path:name,directory:'CACHE'});await P.Share.share({title:name,url:uri,dialogTitle:'Save or send '+name})}
+function download(name,text,type){if(isNative()){nativeShare(name,text).catch(e=>{if(!/cancel/i.test(String(e&&e.message)))toast('Could not share the file')});return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function csv(){const t=trip();const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   return['Day,Category,Amount,Currency,Rate,Amount in '+t.cur+',Place,Note',...t.exp.slice().sort((a,b)=>a.day<b.day?-1:1).map(e=>{const s=e.stop&&t.stops.find(x=>x.id===e.stop);return[e.day,e.cat,e.amt,e.cur||t.cur,e.cur&&e.cur!==t.cur?e.rate:1,hv(e,t).toFixed(2),s?s.name:'',e.note].map(q).join(',')})].join('\n')}
 $('#fileTL').addEventListener('change',async e=>{const t=trip();let added=0,pts=0,seen=0,ranges=[];
@@ -515,7 +517,7 @@ function navURL(app,dest){const q=encodeURIComponent(dest||'');
   if(app==='waze')return dest?'https://waze.com/ul?q='+q+'&navigate=yes':'https://waze.com/ul';
   if(app==='apple')return dest?'https://maps.apple.com/?daddr='+q+'&dirflg=d':'https://maps.apple.com/';
   return dest?'https://www.google.com/maps/dir/?api=1&destination='+q+'&travelmode=driving':'https://www.google.com/maps/@?api=1&map_action=map'}
-function openNav(t){if((S.nav||'google')==='none'||(t&&t.live&&!ROAD.has(t.live.mode||'car')))return;const a=document.createElement('a');a.href=navURL(S.nav||'google',t&&t.live?t.live.dest:'');a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()}
+function openNav(t){if((S.nav||'google')==='none'||(t&&t.live&&!ROAD.has(t.live.mode||'car')))return;if(isNative()){location.href=navURL(S.nav||'google',t&&t.live?t.live.dest:'');return}const a=document.createElement('a');a.href=navURL(S.nav||'google',t&&t.live?t.live.dest:'');a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()}
 function here(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error('This browser cannot share location'));
   navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>no(e),{enableHighAccuracy:true,timeout:20000,maximumAge:30000})})}
 function addPt(t,c){const w=nowW();const p=[+c.latitude.toFixed(5),+c.longitude.toFixed(5),Date.now(),w.slice(0,10),(t.live&&t.live.mode)||t.mode||'car'];const l=t.path[t.path.length-1];if(!l||km(l,p)>0.04){t.path.push(p)}}
@@ -670,6 +672,8 @@ function pinDlg(){const on=!!CK;
     setPin(a).then(()=>toast(on?'Passcode changed':'Passcode lock is on'),()=>toast('This browser can’t encrypt. Lock not set.'));})}
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(CK&&!liveTrip()&&hidAt&&Date.now()-hidAt>5*60e3)location.reload()});
 function start(){if(liveTrip())watch();render(true)}
+document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 if(ENC)lockScreen();else start();
 }
 </script>
