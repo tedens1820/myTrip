@@ -177,11 +177,26 @@ const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub64=x=>Uint8Array.
 async function deriveKey(pin,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function encSave(){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},CK.key,new TextEncoder().encode(JSON.stringify(S)));
-  localStorage.setItem(KEY,JSON.stringify({enc:1,salt:CK.salt,iv:b64(iv),ct:b64(ct)}))}
-async function unlock(pin){const key=await deriveKey(pin,ub64(ENC.salt));const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(ENC.iv)},key,ub64(ENC.ct));
-  S=JSON.parse(new TextDecoder().decode(pt));CK={key,salt:ENC.salt};ENC=null}
-async function setPin(pin){const ids=S.trips.flatMap(t=>t.exp.filter(e=>e.rc).map(e=>e.id));const blobs={};for(const id of ids){try{blobs[id]=await getRc(id)}catch(e){}}
-  await setPin0(pin);for(const id in blobs)if(blobs[id])await putRc(id,blobs[id])}
+  localStorage.setItem(KEY,JSON.stringify(CK.w?{enc:2,user:CK.user,w:CK.w,iv:b64(iv),ct:b64(ct)}:{enc:1,salt:CK.salt,iv:b64(iv),ct:b64(ct)}))}
+async function openData(key){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(ENC.iv)},key,ub64(ENC.ct));return JSON.parse(new TextDecoder().decode(pt))}
+async function unlock(pin){const key=await deriveKey(pin,ub64(ENC.salt));S=await openData(key);CK={key,salt:ENC.salt};ENC=null}
+/* Login: trips are encrypted with a random data key. That key is stored twice: once locked by username+password, once by the recovery code. */
+const normU=u=>String(u||'').trim().toLowerCase(),normC=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const pwSecret=(u,pw)=>'login\0'+normU(u)+'\0'+pw,rcSecret=c=>'recovery\0'+normC(c);
+function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(16));let c='';r.forEach((x,i)=>{c+=A[x%32];if(i%4===3&&i<15)c+='-'});return c}
+async function wrapRaw(secret,raw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await deriveKey(secret,salt),raw);return{salt:b64(salt),iv:b64(iv),ct:b64(ct)}}
+async function unwrapRaw(secret,w){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(w.iv)},await deriveKey(secret,ub64(w.salt)),ub64(w.ct)))}
+const importRaw=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+async function login(user,pw){const raw=await unwrapRaw(pwSecret(user,pw),ENC.w.p);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null}
+async function recoverLogin(code){const raw=await unwrapRaw(rcSecret(code),ENC.w.r);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null}
+async function setPassword(pw){CK.w={...CK.w,p:await wrapRaw(pwSecret(CK.user,pw),CK.raw)};await encSave()}
+async function resetCode(){const c=newCode();CK.w={...CK.w,r:await wrapRaw(rcSecret(c),CK.raw)};await encSave();return c}
+async function reKey(make){const ids=S.trips.flatMap(t=>t.exp.filter(e=>e.rc).map(e=>e.id));const blobs={};for(const id of ids){try{blobs[id]=await getRc(id)}catch(e){}}
+  await make();for(const id in blobs)if(blobs[id])await putRc(id,blobs[id])}
+async function createLogin(user,pw){const code=newCode();await reKey(async()=>{const raw=crypto.getRandomValues(new Uint8Array(32));
+  CK={key:await importRaw(raw),raw,user:String(user).trim(),w:{p:await wrapRaw(pwSecret(user,pw),raw),r:await wrapRaw(rcSecret(code),raw)}};await encSave()});return code}
+async function setPin(pin){await reKey(()=>setPin0(pin))}
 async function setPin0(pin){if(!pin){CK=null;save();return}const salt=crypto.getRandomValues(new Uint8Array(16));CK={key:await deriveKey(pin,salt),salt:b64(salt)};await encSave()}
 let tab='stops',dayF='all',openStop=null,picking=null;
 const trip=()=>S.trips.find(t=>t.id===S.cur);
@@ -403,7 +418,7 @@ function tripsDlg(mf){mf=mf||'all';const allM=new Set();S.trips.forEach(t=>modes
     const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const n=numberingCount(t);
     h+=`<div class="trow2" data-act="viewTrip" data-id="${esc(t.id)}" role="button" tabindex="0"><div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</span></div>
       <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${t.purpose&&t.purpose!=='personal'?`<b style="color:var(--sky)">${PURP[t.purpose]}</b> · `:''}${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`}
-  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="report">Mileage report for taxes</button></div><details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?'Passcode lock: on':'Set a passcode lock'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
+  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="report">Mileage report for taxes</button></div><details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?.w?'Login: on ('+esc(CK.user)+')':CK?'Passcode lock: on':'Set up login'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
   <p class="note" style="margin-top:12px"><a href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p><div class="acts"><button type="button" class="ghost" data-act="reload" style="margin-right:auto">Reload app</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
@@ -625,7 +640,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
       try{const r=await osm('search?limit=6&q='+encodeURIComponent(q));box.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-act="pickRes" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">No matches</p>';box._r=r}catch(err){box.textContent='Search failed. Check your connection, or tap the map instead.'}},
     pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});mapOn()&&map.setView([+x.lat,+x.lon],15)},
     useLoc:async()=>{const v=curPlaceVals();toast('Getting your location…');try{const c=await here();const pre={...v,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),addr:''};try{const r=await osm(`reverse?lat=${pre.lat}&lon=${pre.lng}&zoom=18`);const a=r.address||{};pre.addr=r.display_name||'';if(!pre.name)pre.name=r.name||a.amenity||a.shop||a.road||a.town||a.city||''}catch(e){}placeDlg(pre)}catch(e){toast('Could not get your location. Allow location for this site, or search instead.')}},
-    pinOff:()=>ask('Turn off the passcode lock?','Anyone using this phone will be able to open myTrip, and trips will be stored unencrypted.','Turn off lock',()=>{setPin('');toast('Passcode lock is off')}),
+    pinOff:()=>ask(CK?.w?'Turn off login?':'Turn off the passcode lock?','Anyone using this phone will be able to open myTrip, and trips will be stored unencrypted.',CK?.w?'Turn off login':'Turn off lock',()=>{const w=CK?.w;setPin('');toast(w?'Login is off':'Passcode lock is off')}),
+    logout:()=>location.reload(),
+    pwChange:pwDlg,
+    codeNew:()=>ask('Make a new recovery code?','Your old recovery code will stop working.','Make new code',()=>resetCode().then(codeDlg,()=>toast('Could not make a new code'))),
+    loginNew:loginSetupDlg,
     pinSet:pinDlg,
     scanRc:()=>{const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');
       inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const box=$('#rcBox');box.textContent='Preparing photo…';
@@ -654,7 +673,38 @@ $('#tripSel').addEventListener('change',e=>{if(e.target.value==='__new'){render(
 $('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();
 $('#live').addEventListener('change',e=>{if(e.target.id==='curLive'){const t=liveTrip();t.live.cur=e.target.value;save();toast('New expenses will be in '+e.target.value);return}if(e.target.id!=='modeSel')return;const t=liveTrip();t.live.mode=e.target.value;S.lastMode=e.target.value;save();render();toast('Now travelling by '+MODES[e.target.value][0].toLowerCase())});
 
-function lockScreen(){const d=document.createElement('div');d.id='lock';d.innerHTML=`<form class="lockf"><h1>myTrip</h1><p class="note">Enter your passcode to open your trips.</p>
+function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.createElement('div');d.id='lock';
+  const signIn=()=>{d.innerHTML=`<form class="lockf" autocomplete="on"><h1>myTrip</h1><p class="note">Log in to open your trips.</p>
+  <label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+  <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:400"><input type="checkbox" id="lshow" style="width:auto;min-height:0"> Show password</label>
+  <p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Log in</button>
+  <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot username or password?</button></form>`;
+    const f=d.querySelector('form'),err=d.querySelector('.err');setTimeout(()=>d.querySelector('#lu').focus(),50);
+    d.querySelector('#lshow').onchange=e=>{d.querySelector('#lp').type=e.target.checked?'text':'password'};
+    f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('.pri');b.textContent='Logging in…';b.disabled=true;
+      try{await login(d.querySelector('#lu').value,d.querySelector('#lp').value);d.remove();start()}
+      catch(x){err.textContent='Wrong username or password. Try again.';d.querySelector('#lp').value='';b.textContent='Log in';b.disabled=false}});
+    d.querySelector('#forgot').onclick=forgot};
+  const forgot=()=>{d.innerHTML=`<form class="lockf"><h1>Reset password</h1><p class="note">Type the recovery code you saved when you set up your login. It looks like ABCD-EFGH-JKLM-NPQR.</p>
+  <label for="rc">Recovery code</label><input id="rc" autocapitalize="characters" autocomplete="off" spellcheck="false" required style="text-transform:uppercase;letter-spacing:.08em">
+  <label for="np1">New password</label><input id="np1" type="password" autocomplete="new-password" minlength="6" required>
+  <label for="np2">Type it again</label><input id="np2" type="password" autocomplete="new-password" required>
+  <p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Reset password</button>
+  <button type="button" class="ghost" id="back" style="width:100%;margin-top:8px">Back to log in</button>
+  <button type="button" class="ghost" id="nocode" style="width:100%;margin-top:4px">I don’t have my recovery code</button></form>`;
+    const f=d.querySelector('form'),err=d.querySelector('.err');setTimeout(()=>d.querySelector('#rc').focus(),50);
+    d.querySelector('#back').onclick=signIn;
+    d.querySelector('#nocode').onclick=()=>{err.innerHTML='Your trips are encrypted, so without your password or recovery code nobody can open them, not even us. You can erase everything and start fresh. <button type="button" class="danger" id="wipe" style="margin-top:8px">Erase all trips and start over</button>';
+      d.querySelector('#wipe').onclick=()=>{err.innerHTML='This can’t be undone. <button type="button" class="danger" id="wipe2">Yes, erase all trips</button>';d.querySelector('#wipe2').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}};
+    f.addEventListener('submit',async e=>{e.preventDefault();const p1=d.querySelector('#np1').value,p2=d.querySelector('#np2').value;
+      if(p1.length<6){err.textContent='Use at least 6 characters.';return}if(p1!==p2){err.textContent='The two passwords don’t match.';return}
+      const b=f.querySelector('.pri');b.textContent='Checking…';b.disabled=true;
+      try{await recoverLogin(d.querySelector('#rc').value)}catch(x){err.textContent='That recovery code isn’t right. Check it and try again.';b.textContent='Reset password';b.disabled=false;return}
+      try{await setPassword(p1);const code=await resetCode();d.remove();start();codeDlg(code,'Password reset. Your username is '+CK.user+'. Your old recovery code has been used, so here is a new one.')}
+      catch(x){err.textContent='Could not save the new password.';b.textContent='Reset password';b.disabled=false}})};
+  document.body.append(d);signIn()}
+function pinLockScreen(){const d=document.createElement('div');d.id='lock';d.innerHTML=`<form class="lockf"><h1>myTrip</h1><p class="note">Enter your passcode to open your trips.</p>
   <input type="password" inputmode="numeric" autocomplete="current-password" id="pin" aria-label="Passcode" placeholder="Passcode" required>
   <p class="note" id="pinErr" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Unlock</button>
   <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot passcode?</button></form>`;document.body.append(d);
@@ -663,13 +713,33 @@ function lockScreen(){const d=document.createElement('div');d.id='lock';d.innerH
     try{await unlock(d.querySelector('#pin').value);d.remove();start()}catch(err){d.querySelector('#pinErr').textContent='Wrong passcode. Try again.';d.querySelector('#pin').value='';b.textContent='Unlock';b.disabled=false}});
   d.querySelector('#forgot').onclick=()=>{d.querySelector('#pinErr').innerHTML='Your trips are encrypted with the passcode, so they can’t be recovered without it. <button type="button" class="danger" id="wipe" style="margin-top:8px">Erase all trips and start over</button>';
     d.querySelector('#wipe').onclick=()=>{d.querySelector('#pinErr').innerHTML='Tap again to erase everything. <button type="button" class="danger" id="wipe2">Yes, erase all trips</button>';d.querySelector('#wipe2').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}}}
-function pinDlg(){const on=!!CK;
-  openDlg(`<h2>Passcode lock</h2><p class="note">${on?'myTrip asks for your passcode every time it opens, and your trips are stored encrypted on this phone.':'Set a passcode so only you can open myTrip on this phone. Your trips will be stored encrypted.'}</p>
-  ${F('p1',on?'New passcode':'Passcode','','password','inputmode="numeric" minlength="4" autocomplete="new-password"'+(on?'':' required'))}${F('p2','Type it again','','password','inputmode="numeric" autocomplete="new-password"'+(on?'':' required'))}
-  <p class="note">If you forget it, your trips can't be recovered. Download a backup now and then from myTrip.</p>
-  <div class="acts">${on?'<button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Turn off lock</button>':''}<button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${on?'Change passcode':'Turn on lock'}</button></div>`,fd=>{
-    const a=fd.get('p1'),b=fd.get('p2');if(a.length<4){toast('Use at least 4 digits');return false}if(a!==b){toast('The two passcodes don’t match');return false}
-    setPin(a).then(()=>toast(on?'Passcode changed':'Passcode lock is on'),()=>toast('This browser can’t encrypt. Lock not set.'));})}
+function pinDlg(){if(!CK)return loginSetupDlg();
+  if(CK.w)return openDlg(`<h2>Login</h2><p class="note">You’re logged in as <b>${esc(CK.user)}</b>. myTrip asks for your username and password every time it opens, and your trips are stored encrypted on this phone.</p>
+  <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:12px"><button type="button" data-act="logout">Log out now</button><button type="button" data-act="pwChange">Change password</button><button type="button" data-act="codeNew">Make a new recovery code</button></div>
+  <div class="acts"><button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Turn off login</button><button class="pri" value="cancel" formnovalidate>Done</button></div>`,()=>{});
+  openDlg(`<h2>Passcode lock</h2><p class="note">myTrip asks for your passcode every time it opens. You can switch to a username and password, which comes with a recovery code in case you forget it.</p>
+  <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:12px"><button type="button" class="pri" data-act="loginNew">Switch to username and password</button></div>
+  <div class="acts"><button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Turn off lock</button><button value="cancel" formnovalidate>Done</button></div>`,()=>{})}
+function loginSetupDlg(){openDlg(`<h2>Set up login</h2><p class="note">Choose a username and password. myTrip will ask for them every time it opens, and your trips will be stored encrypted on this phone.</p>
+  ${F('u','Username',CK?.user||'','text','autocomplete="username" autocapitalize="none" spellcheck="false" required')}${F('p1','Password','','password','autocomplete="new-password" minlength="6" required')}${F('p2','Type it again','','password','autocomplete="new-password" required')}
+  <p class="note">Next you’ll get a recovery code. If you forget your password, that code lets you reset it without losing any trips.</p>
+  <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Create login</button></div>`,fd=>{
+    const u=fd.get('u').trim(),a=fd.get('p1'),b=fd.get('p2');if(!u){toast('Choose a username');return false}if(a.length<6){toast('Use at least 6 characters for the password');return false}if(a!==b){toast('The two passwords don’t match');return false}
+    toast('Setting up…');createLogin(u,a).then(c=>codeDlg(c,'Login is on.'),()=>toast('This browser can’t encrypt. Login not set.'))})}
+function pwDlg(){openDlg(`<h2>Change password</h2>${F('p1','New password','','password','autocomplete="new-password" minlength="6" required')}${F('p2','Type it again','','password','autocomplete="new-password" required')}
+  <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Change password</button></div>`,fd=>{
+    const a=fd.get('p1'),b=fd.get('p2');if(a.length<6){toast('Use at least 6 characters');return false}if(a!==b){toast('The two passwords don’t match');return false}
+    setPassword(a).then(()=>toast('Password changed'),()=>toast('Could not change the password'))})}
+function codeDlg(code,lead){const txt=`myTrip recovery code\n\nUsername: ${CK.user}\nRecovery code: ${code}\n\nUse this on the myTrip login screen: tap "Forgot username or password?".\nKeep it somewhere safe and private.\n`;
+  openDlg(`<h2>Save your recovery code</h2><p class="note">${esc(lead||'')} If you ever forget your password, this code is the only way to get back into your trips. Write it down or save it somewhere safe, like your password manager.</p>
+  <p style="font:600 22px/1.4 ui-monospace,monospace;letter-spacing:.06em;text-align:center;background:var(--card,#f3f3f3);border-radius:12px;padding:16px 8px;margin:12px 0;user-select:all">${esc(code)}</p>
+  <p class="note" style="text-align:center">Username: <b>${esc(CK.user)}</b></p>
+  <div class="row" style="justify-content:center;gap:8px"><button type="button" id="cCopy">Copy</button><button type="button" id="cSave">Save as file</button></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:16px;font-weight:400"><input type="checkbox" id="cOk" style="width:auto;min-height:0"> I saved my recovery code</label>
+  <div class="acts"><button class="pri" value="ok" id="cDone" disabled>Done</button></div>`,()=>toast('Login is ready'));
+  $('#cCopy').onclick=()=>navigator.clipboard.writeText(code).then(()=>toast('Copied'),()=>toast('Copy was blocked. Write it down instead.'));
+  $('#cSave').onclick=()=>download('mytrip-recovery-code.txt',txt,'text/plain');
+  $('#cOk').onchange=e=>{$('#cDone').disabled=!e.target.checked};dlg.oncancel=e=>{if($('#cDone')&&$('#cDone').disabled)e.preventDefault()}}
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(CK&&!liveTrip()&&hidAt&&Date.now()-hidAt>5*60e3)location.reload()});
 function start(){if(liveTrip())watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
