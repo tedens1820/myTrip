@@ -83,7 +83,7 @@ header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:A
 .trow2 .nm{font-weight:600;overflow-wrap:anywhere}.trow2.pickc{grid-template-columns:28px 52px minmax(0,1fr) auto}.trow2.pickc .ck{width:26px;height:26px;border:2px solid var(--line);border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800}.trow2.pickc.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}.trow2.pickc.on .ck{background:var(--acc);border-color:var(--acc)}.trow2.off{opacity:.45}.trow2 .tot{font-weight:700;white-space:nowrap;text-align:right}
 dialog.half{max-height:64vh}
 .pl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.pl .num{width:26px;height:26px;font-size:12px}
-#splash{position:fixed;inset:0;z-index:4000;background:var(--bg);display:grid;place-items:center;padding:24px;transition:opacity .4s}#splash.out{opacity:0;pointer-events:none}.brand{text-align:center;margin-bottom:18px}.brand img{border-radius:18px;box-shadow:0 6px 20px rgba(255,90,31,.25)}.brand h1{font-size:44px;color:var(--acc);margin:10px 0 2px}.brand .tag{font:800 18px/1.3 Archivo,Inter,sans-serif;margin:4px 0 8px}.brand .hi{font-weight:600;margin:6px 0 0}.brand.sm{display:flex;align-items:center;gap:10px;justify-content:center}.brand.sm h1{font-size:30px;margin:0}.lockh{font-size:24px;margin:6px 0 2px}button.big{width:100%;min-height:54px;font-size:17px}button.lnk{min-height:0;padding:0 4px;color:var(--acc);font-weight:700}#lock{overflow-y:auto;position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:24px}.lockf{width:min(360px,100%)}.lockf h1{font-size:40px;margin-bottom:8px;color:var(--acc)}#pin{font-size:24px;text-align:center;letter-spacing:.3em;margin-top:12px}
+#splash{position:fixed;inset:0;z-index:4000;background:var(--bg);display:grid;place-items:center;padding:24px;transition:opacity .4s}#splash.out{opacity:0;pointer-events:none}.brand{text-align:center;margin-bottom:18px}.brand img{border-radius:18px;box-shadow:0 6px 20px rgba(255,90,31,.25)}.brand h1{font-size:44px;color:var(--acc);margin:10px 0 2px}.brand .tag{font:800 18px/1.3 Archivo,Inter,sans-serif;margin:4px 0 8px}.brand .hi{font-weight:600;margin:6px 0 0}.brand.sm{display:flex;align-items:center;gap:10px;justify-content:center}.brand.sm h1{font-size:30px;margin:0}.lockh{font-size:24px;margin:6px 0 2px}button.big{width:100%;min-height:54px;font-size:17px}button.lnk{min-height:0;padding:0 4px;color:var(--acc);font-weight:700}.pw{position:relative}.pw input{padding-right:50px}.pw .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;min-height:40px;padding:0 10px;font-size:18px}.acct{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0}ul.notes{margin:6px 0;padding-left:20px}#lock{overflow-y:auto;position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:24px}.lockf{width:min(360px,100%)}.lockf h1{font-size:40px;margin-bottom:8px;color:var(--acc)}#pin{font-size:24px;text-align:center;letter-spacing:.3em;margin-top:12px}
 #print{display:none}
 .rep{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}.rep th,.rep td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.rep .r{text-align:right;white-space:nowrap}.rep thead th{font-size:13px;color:var(--mut)}
 @media print{body>*:not(#print){display:none!important}#print{display:block;padding:24px;color:#000}#print .stat b{font-size:24px!important}}
@@ -147,7 +147,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';
+const KEY='myTrip.v1';const APP_VER='2026.12.11.2';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -435,6 +435,19 @@ function iceEdit(){const p=ICE()||{lock:true,contacts:[{},{}]};const c=[...(p.co
     const g=k=>(fd.get(k)||'').trim();
     iceSave({name:g('name'),dob:g('dob'),blood:g('blood'),home:g('home'),conds:fd.getAll('cond'),condOther:g('condOther'),meds:g('meds'),allergy:g('allergy'),doctor:g('doctor'),lang:g('lang'),notes:g('notes'),lock:!!fd.get('lock'),
       contacts:[0,1].map(i=>({name:g('cn'+i),rel:g('cr'+i),phone:g('cp'+i)})).filter(x=>x.name||x.phone)});toast('Emergency profile saved');if(!trip())render();setTimeout(iceView,0)})}
+function eyes(root){root.querySelectorAll('input[type=password]').forEach(i=>{if(i.parentNode.classList.contains('pw'))return;const w=document.createElement('div');w.className='pw';i.before(w);w.append(i);
+  const b=document.createElement('button');b.type='button';b.className='eye';b.setAttribute('aria-label','Show password');b.textContent='👁';b.onclick=()=>{const sh=i.type==='password';i.type=sh?'text':'password';b.textContent=sh?'🙈':'👁';b.setAttribute('aria-label',sh?'Hide password':'Show password');i.focus()};w.append(b)})}
+async function checkUpdate(manual){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
+  if(j.v&&j.v!==APP_VER){if(!manual&&sessionStorage.getItem('mtLater')===j.v)return;openDlg(`<h2>🎉 Update available</h2><p class="note">A new version of myTrip is ready (${esc(j.v)}). Your trips stay as they are.</p>${(j.notes||[]).length?`<h3 style="margin-top:10px">What’s new</h3><ul class="notes">${j.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
+    <div class="acts"><button type="button" data-act="updLater" data-v="${esc(j.v)}">Later</button><button type="button" class="pri" data-act="updNow" data-v="${esc(j.v)}">Update now</button></div>`)}
+  else if(manual)toast('You have the latest version ('+APP_VER+')')}catch(e){if(manual)toast('Couldn’t check for updates. Check your connection.')}}
+async function doUpdate(v){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v||Date.now()))}
+function signOutAsk(){ask('Sign out?',(liveTrip()?'Your trip that is recording will pause until you sign back in. ':'')+'Your trips stay safely on this phone. To get back in you’ll need your email and password, or your recovery code.','Sign out',()=>location.reload())}
+function deleteAcct(){openDlg(`<h2>Delete your account?</h2><p>This erases <b>everything</b> on this phone: your account, all trips, expenses, receipt photos and emergency info. Afterwards you can sign up again with the same email.</p>
+  <p class="note">Thinking of coming back? Download a backup first, then use <b>Restore backup</b> after you sign up again.</p>
+  <button type="button" data-act="backup" style="width:100%;margin-top:6px">⬇️ Download backup first</button>
+  <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button type="button" class="danger" data-act="delAcct2">Delete account</button></div>`)}
+async function wipeAll(){try{localStorage.removeItem(KEY);localStorage.removeItem(ICEK);localStorage.removeItem('myTrip.fx')}catch(e){}try{indexedDB.deleteDatabase('mytrip')}catch(e){}location.replace(location.pathname)}
 function paidAvg(){let c=0,q=0,n=0;for(const t of S.trips)for(const e of t.exp)if(e.cat==='Fuel'&&+e.qty>0){c+=hv(e,t);q+= +e.qty;n++}return{v:q?c/q:0,n}}
 const EST=()=>({people:S.lastPeople||1,food:35,hotel:120,...(S.est||{})});
 const RC={};async function route(a,b){const k=[a.lat,a.lng,b.lat,b.lng].join();if(RC[k])return RC[k];return RC[k]=await route0(a,b)}
@@ -536,7 +549,7 @@ function helpHTML(){return`<div style="padding-top:12px"><h3>Get your Google Map
 
 /* ---------- dialogs ---------- */
 const dlg=$('#dlg'),form=$('#dlgForm');let onOK=null;
-function openDlg(html,ok,cls){form.innerHTML=html;onOK=ok;dlg.className=cls||'';if(!dlg.open)dlg.showModal();form.scrollTop=0;dlg.scrollTop=0;const f=form.querySelector('input,select');f&&f.focus()}
+function openDlg(html,ok,cls){form.innerHTML=html;eyes(form);onOK=ok;dlg.className=cls||'';if(!dlg.open)dlg.showModal();form.scrollTop=0;dlg.scrollTop=0;const f=form.querySelector('input,select');f&&f.focus()}
 form.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.value==='ok'&&onOK){e.preventDefault();if(onOK(new FormData(form),b)!==false)dlg.close()}});
 const F=(n,l,v,type='text',x='')=>`<label for="f_${n}">${l}</label><input id="f_${n}" name="${n}" type="${type}" value="${esc(v)}" ${x}>`;
 function tripDlg(t){const isNew=!t;t=t||{name:'',start:todayStr(),end:todayStr(),cur:guessCur(),minMin:5};
@@ -561,8 +574,8 @@ function tripsDlg(mf,sel){mf=mf||'all';const pickM=!!sel;const allM=new Set();S.
       <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${t.purpose&&t.purpose!=='personal'?`<b style="color:var(--sky)">${PURP[t.purpose]}</b> · `:''}${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div>${(t.with||[]).length?`<div class="note">👥 ${esc(t.with.join(', '))}</div>`:''}</div><div class="tot">${money(tot,t)}</div></div>`}
   if(pickM){const n=sel.size;return openDlg(`<h2>Combine trips</h2><p class="note">Tap the trips you want to join into one, like the drive there and the drive back. Their places, route, miles and expenses are added together.</p>${h}
   <div class="acts"><button type="button" data-act="trips" style="margin-right:auto">Cancel</button><button type="button" class="pri" data-act="combineGo" ${n<2?'disabled':''}>${n<2?'Pick at least 2 trips':'Combine '+n+' trips'}</button></div>`)}
-  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="report">Mileage report for taxes</button><button type="button" data-act="iceEdit">🚑 Emergency profile</button>${S.trips.length>1?'<button type="button" data-act="combine">Combine trips</button>':''}</div><details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?.w?'Account: '+esc(CK.user):CK?'Passcode lock: on':'Create an account'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
-  <p class="note" style="margin-top:12px"><a href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p><div class="acts"><button type="button" class="ghost" data-act="reload" style="margin-right:auto">Reload app</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
+  openDlg(`<h2>${S.dname?esc(possess(S.dname))+' Trips':'My trips'}</h2>${CK?.w?`<div class="acct"><span>Signed in as <b>${esc(S.dname||CK.user)}</b><br><span class="note">${esc(CK.user)}</span></span><button type="button" data-act="signOut">Sign out</button></div>`:''}<p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="report">Mileage report for taxes</button><button type="button" data-act="iceEdit">🚑 Emergency profile</button>${S.trips.length>1?'<button type="button" data-act="combine">Combine trips</button>':''}</div><details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?.w?'Account: '+esc(CK.user):CK?'Passcode lock: on':'Create an account'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
+  <p class="note" style="margin-top:12px"><a href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener">Privacy policy</a> · Version ${APP_VER}</p>${CK?.w?'<button type="button" class="danger" data-act="delAcct" style="width:100%;margin-top:8px">Delete account</button>':''}<div class="acts"><button type="button" class="ghost" data-act="update" style="margin-right:auto">⟳ Update</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
 let CSEL=new Set();
 function tripOrder(a,b){return (a.start+(a.began||0))>(b.start+(b.began||0))?1:-1}
 function combinePreview(ts){const cur=ts[0].cur||'USD';let miles=0,spent=0,places=0,mixed=false;
@@ -827,7 +840,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     nearMe:async()=>{const box=$('#near');box.innerHTML='<p class="note">Getting your location…</p>';try{const c=await here();let label='your location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=a.city||a.town||a.village||a.county||label}catch(e){}
       S.near={q:'',lat:+c.latitude.toFixed(4),lng:+c.longitude.toFixed(4),label};save();$('#nearQ').value='';loadNear(true);loadWx()}catch(e){box.innerHTML='<p class="note">Couldn’t get your location. Allow location for myTrip, or type a city instead.</p>'}},
     nearOpen:()=>nearDlg(NEAR.list[+b.dataset.i]),
-    estEdit:estDlg,dnSave:()=>{const v=form.querySelector('[name=dname]').value.trim();if(!v)return toast('Enter a display name');S.dname=v;save();render();toast('Name saved: '+possess(v)+' Trips')},ice:iceView,iceEdit,
+    estEdit:estDlg,signOut:signOutAsk,delAcct:deleteAcct,update:()=>checkUpdate(true),updNow:()=>doUpdate(b.dataset.v),updLater:()=>{sessionStorage.setItem('mtLater',b.dataset.v);dlg.close()},
+    delAcct2:()=>ask('Are you sure?','All your trips and your account will be permanently deleted from this phone. This can’t be undone.','Yes, delete everything',wipeAll),dnSave:()=>{const v=form.querySelector('[name=dname]').value.trim();if(!v)return toast('Enter a display name');S.dname=v;save();render();toast('Name saved: '+possess(v)+' Trips')},ice:iceView,iceEdit,
     estDays:()=>{EDAYS=+b.dataset.n;const c=CURX.coordinates[0];estHTML({lat:c.lat,lng:c.lon}).then(h=>{const el=$('#est');if(el)el.innerHTML=h})},
     addWith:()=>{const el=form.querySelector('[name=with]');const l=parseWith(el.value);if(!l.includes(b.dataset.n))l.push(b.dataset.n);el.value=l.join(', ');el.dispatchEvent(new Event('input',{bubbles:true}));b.remove()},
     homeEdit:()=>{S.home=null;save();loadWx();setTimeout(()=>$('#homeQ')&&$('#homeQ').focus(),50)},
@@ -845,7 +859,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});mapOn()&&map.setView([+x.lat,+x.lon],15)},
     useLoc:async()=>{const v=curPlaceVals();toast('Getting your location…');try{const c=await here();const pre={...v,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),addr:''};try{const r=await osm(`reverse?lat=${pre.lat}&lon=${pre.lng}&zoom=18`);const a=r.address||{};pre.addr=r.display_name||'';if(!pre.name)pre.name=r.name||a.amenity||a.shop||a.road||a.town||a.city||''}catch(e){}placeDlg(pre)}catch(e){toast('Could not get your location. Allow location for this site, or search instead.')}},
     pinOff:()=>{const w=CK?.w;ask(w?'Delete your account?':'Turn off the passcode lock?',w?'Your trips stay on this phone, but anyone using it will be able to open myTrip and they will be stored unencrypted.':'Anyone using this phone will be able to open myTrip, and trips will be stored unencrypted.',w?'Delete account':'Turn off lock',()=>{if(w)S.noAcct=true;setPin('');toast(w?'Account deleted. Trips kept on this phone.':'Passcode lock is off')})},
-    logout:()=>location.reload(),
+    logout:signOutAsk,
     pwChange:pwDlg,
     codeNew:()=>ask('Make a new recovery code?','Your old recovery code will stop working.','Make new code',()=>resetCode().then(codeDlg,()=>toast('Could not make a new code'))),
     loginNew:loginSetupDlg,
@@ -883,11 +897,10 @@ function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.cre
   const signIn=()=>{d.innerHTML=`<form class="lockf" autocomplete="on">${BRAND(ENC.dn?'Welcome back, '+esc(ENC.dn)+'!':'')}<h2 class="lockh">Sign in</h2>
   <label for="lu">${em?'Email':'Username or email'}</label><input id="lu" type="${em?'email':'text'}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
   <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
-  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:400"><input type="checkbox" id="lshow" style="width:auto;min-height:0"> Show password</label>
   <p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Sign in</button>
   <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot ${em?'email':'username'} or password?</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</form>`;
     const f=d.querySelector('form'),err=d.querySelector('.err');setTimeout(()=>d.querySelector('#lu').focus(),50);
-    d.querySelector('#lshow').onchange=e=>{d.querySelector('#lp').type=e.target.checked?'text':'password'};
+    eyes(d);
     f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('.pri');b.textContent='Signing in…';b.disabled=true;
       try{await login(d.querySelector('#lu').value,d.querySelector('#lp').value);d.remove();start()}
       catch(x){err.textContent='Wrong '+(em?'email':'username')+' or password. Try again.';d.querySelector('#lp').value='';b.textContent='Sign in';b.disabled=false}});
@@ -899,7 +912,7 @@ function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.cre
   <p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Reset password</button>
   <button type="button" class="ghost" id="back" style="width:100%;margin-top:8px">Back to log in</button>
   <button type="button" class="ghost" id="nocode" style="width:100%;margin-top:4px">I don’t have my recovery code</button></form>`;
-    const f=d.querySelector('form'),err=d.querySelector('.err');setTimeout(()=>d.querySelector('#rc').focus(),50);
+    const f=d.querySelector('form'),err=d.querySelector('.err');eyes(f);setTimeout(()=>d.querySelector('#rc').focus(),50);
     d.querySelector('#back').onclick=signIn;
     d.querySelector('#nocode').onclick=()=>{err.innerHTML='Your trips are encrypted, so without your password or recovery code nobody can open them, not even us. You can erase everything and start fresh. <button type="button" class="danger" id="wipe" style="margin-top:8px">Erase all trips and start over</button>';
       d.querySelector('#wipe').onclick=()=>{err.innerHTML='This can’t be undone. <button type="button" class="danger" id="wipe2">Yes, erase all trips</button>';d.querySelector('#wipe2').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}};
@@ -914,13 +927,12 @@ const BRAND=(hi)=>`<div class="brand"><img src="icon-192.png" alt="" width="72" 
 function welcomeScreen(){const d=document.createElement('div');d.id='lock';document.body.append(d);
   const home=()=>{d.innerHTML=`<div class="lockf">${BRAND()}<button class="pri big" id="goUp">Sign up</button><button class="big" id="goIn" style="margin-top:10px">Sign in</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</div>`;
     d.querySelector('#goUp').onclick=up;d.querySelector('#goIn').onclick=inn};
-  const show=f=>f.querySelector('#sh').onchange=e=>f.querySelectorAll('input[data-pw]').forEach(x=>x.type=e.target.checked?'text':'password');
+  const show=f=>eyes(f);
   const up=()=>{d.innerHTML=`<form class="lockf" novalidate><div class="brand sm"><img src="icon-192.png" alt="" width="44" height="44"><h1>myTrip</h1></div><h2 class="lockh">Create your account</h2>
     <label for="sd">Display name</label><input id="sd" autocomplete="nickname" placeholder="e.g. Jon" required>
     <label for="se">Email</label><input id="se" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required>
     <label for="sp1">Password</label><input id="sp1" data-pw type="password" autocomplete="new-password" placeholder="At least 6 characters" required>
     <label for="sp2">Confirm password</label><input id="sp2" data-pw type="password" autocomplete="new-password" required>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:400"><input type="checkbox" id="sh" style="width:auto;min-height:0"> Show password</label>
     <p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri big">Sign up</button>
     <p class="note" style="text-align:center;margin-top:12px">Already have an account? <button type="button" class="ghost lnk" id="toIn">Sign in</button></p></form>`;
     const f=d.querySelector('form'),err=d.querySelector('.err');show(f);d.querySelector('#toIn').onclick=inn;setTimeout(()=>d.querySelector('#sd').focus(),50);
@@ -932,7 +944,7 @@ function welcomeScreen(){const d=document.createElement('div');d.id='lock';docum
   const inn=()=>{d.innerHTML=`<form class="lockf">${BRAND('Welcome back!')}<h2 class="lockh">Sign in</h2><label for="ie">Email</label><input id="ie" type="email" autocomplete="username" autocapitalize="none" required>
     <label for="ip">Password</label><input id="ip" type="password" autocomplete="current-password" required><p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri big">Sign in</button>
     <p class="note" style="text-align:center;margin-top:12px">New to myTrip? <button type="button" class="ghost lnk" id="toUp">Sign up</button></p></form>`;
-    d.querySelector('#toUp').onclick=up;const f=d.querySelector('form');
+    d.querySelector('#toUp').onclick=up;const f=d.querySelector('form');eyes(f);
     f.addEventListener('submit',e=>{e.preventDefault();d.querySelector('.err').innerHTML='There’s no account on this phone yet. Tap <b>Sign up</b> to create one. Moving from another phone? Sign up, then use <b>Restore backup</b> to bring your trips over.'})};
   home()}
 function splash(next){const d=document.createElement('div');d.id='splash';d.innerHTML=BRAND();document.body.append(d);setTimeout(()=>{d.classList.add('out');next();setTimeout(()=>d.remove(),450)},1100)}
@@ -949,7 +961,7 @@ function pinDlg(){if(!CK)return loginSetupDlg();
   if(CK.w)return openDlg(`<h2>Your account</h2><p class="note">Signed in as <b>${esc(S.dname||'')}</b> (${esc(CK.user)}). myTrip asks you to sign in every time it opens, and your trips are stored encrypted on this phone.</p>
   ${F('dname','Display name',S.dname||'','text','placeholder="e.g. Jon"')}<button type="button" data-act="dnSave" style="margin-top:8px">Save name</button>
   <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:16px"><button type="button" data-act="logout">Sign out</button><button type="button" data-act="pwChange">Change password</button><button type="button" data-act="codeNew">Make a new recovery code</button></div>
-  <div class="acts"><button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Delete account (keep trips)</button><button class="pri" value="cancel" formnovalidate>Done</button></div>`,()=>{});
+  <div class="acts"><button type="button" class="danger" data-act="delAcct" style="margin-right:auto">Delete account</button><button class="pri" value="cancel" formnovalidate>Done</button></div>`,()=>{});
   openDlg(`<h2>Passcode lock</h2><p class="note">myTrip asks for your passcode every time it opens. You can switch to a username and password, which comes with a recovery code in case you forget it.</p>
   <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:12px"><button type="button" class="pri" data-act="loginNew">Switch to username and password</button></div>
   <div class="acts"><button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Turn off lock</button><button value="cancel" formnovalidate>Done</button></div>`,()=>{})}
@@ -985,7 +997,7 @@ function backSetup(){const A=window.Capacitor?.Plugins?.App;
   if(isNative()&&A&&A.addListener){A.addListener('backButton',()=>handleBack());return}
   try{history.pushState({mt:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({mt:1},'');handleBack()})}catch(e){}}
 backSetup();
-function start(){const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
+function start(){setTimeout(()=>checkUpdate(false),1500);const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 splash(()=>{if(ENC)lockScreen();else if(!S.noAcct)welcomeScreen();else start()});
