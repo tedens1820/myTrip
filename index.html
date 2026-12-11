@@ -79,7 +79,7 @@ header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:A
 .mon{margin:16px 0 2px;font:800 15px Archivo,sans-serif;color:var(--mut)}
 .trow2{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
 .dte{text-align:center;border-radius:12px;background:var(--card);padding:6px 0;line-height:1.1}.dte b{display:block;font:800 22px Archivo,sans-serif}.dte span{font-size:12px;color:var(--mut)}
-.trow2 .nm{font-weight:600;overflow-wrap:anywhere}.trow2 .tot{font-weight:700;white-space:nowrap;text-align:right}
+.trow2 .nm{font-weight:600;overflow-wrap:anywhere}.trow2.pickc{grid-template-columns:28px 52px minmax(0,1fr) auto}.trow2.pickc .ck{width:26px;height:26px;border:2px solid var(--line);border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800}.trow2.pickc.on{background:color-mix(in srgb,var(--acc) 8%,transparent)}.trow2.pickc.on .ck{background:var(--acc);border-color:var(--acc)}.trow2.off{opacity:.45}.trow2 .tot{font-weight:700;white-space:nowrap;text-align:right}
 dialog.half{max-height:64vh}
 .pl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.pl .num{width:26px;height:26px;font-size:12px}
 #lock{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:24px}.lockf{width:min(360px,100%)}.lockf h1{font-size:40px;margin-bottom:8px;color:var(--acc)}#pin{font-size:24px;text-align:center;letter-spacing:.3em;margin-top:12px}
@@ -411,15 +411,46 @@ function tripDlg(t){const isNew=!t;t=t||{name:'',start:todayStr(),end:todayStr()
     S.units=v.units;S.veh={name:v.vname.trim(),rated:+v.rated||0,price:+v.price||0};
     if(!isNew)o.odo=v.odoS||v.odoE?{start:+v.odoS||0,end:+v.odoE||0}:undefined;
     if(isNew){S.trips.push(o);S.cur=o.id}save();render(true)})}
-function tripsDlg(mf){mf=mf||'all';const allM=new Set();S.trips.forEach(t=>modesOf(t).forEach(m=>allM.add(m)));
+function tripsDlg(mf,sel){mf=mf||'all';const pickM=!!sel;const allM=new Set();S.trips.forEach(t=>modesOf(t).forEach(m=>allM.add(m)));
   const list=S.trips.filter(t=>mf==='all'||modesOf(t).includes(mf)).slice().sort((a,b)=>(b.start+(b.began||0))>(a.start+(a.began||0))?1:-1);let h='',mon='';
   for(const t of list){const [y,m,d]=t.start.split('-').map(Number);const dt=new Date(y,m-1,d);
     const mo=dt.toLocaleDateString(undefined,{month:'long',year:'numeric'});if(mo!==mon){h+=`<div class="mon">${esc(mo)}</div>`;mon=mo}
     const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const n=numberingCount(t);
-    h+=`<div class="trow2" data-act="viewTrip" data-id="${esc(t.id)}" role="button" tabindex="0"><div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</span></div>
+    const on=pickM&&sel.has(t.id);h+=`<div class="trow2${pickM?' pickc'+(on?' on':'')+(t.live?' off':''):''}" data-act="${pickM?'pickC':'viewTrip'}" data-id="${esc(t.id)}" role="button" tabindex="0"${pickM?` aria-pressed="${on}"`:''}>${pickM?`<span class="ck">${on?'✓':''}</span>`:''}<div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</span></div>
       <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${t.purpose&&t.purpose!=='personal'?`<b style="color:var(--sky)">${PURP[t.purpose]}</b> · `:''}${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${t.end!==t.start?'to '+esc(dayName(t.end))+' · ':''}${n} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`}
-  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="report">Mileage report for taxes</button></div><details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?.w?'Login: on ('+esc(CK.user)+')':CK?'Passcode lock: on':'Set up login'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
+  if(pickM){const n=sel.size;return openDlg(`<h2>Combine trips</h2><p class="note">Tap the trips you want to join into one, like the drive there and the drive back. Their places, route, miles and expenses are added together.</p>${h}
+  <div class="acts"><button type="button" data-act="trips" style="margin-right:auto">Cancel</button><button type="button" class="pri" data-act="combineGo" ${n<2?'disabled':''}>${n<2?'Pick at least 2 trips':'Combine '+n+' trips'}</button></div>`)}
+  openDlg(`<h2>myTrip</h2><p class="note">All your trips, newest first. Every trip is saved on this phone automatically. Tap one to see all its details.</p>${allM.size>1?`<div class="days" style="padding:8px 0;border:0">${['all',...Object.keys(MODES).filter(m=>allM.has(m))].map(m=>`<button type="button" class="${m===mf?'on':''}" data-act="modeF" data-m="${m}">${m==='all'?'All':MODES[m][0]}</button>`).join('')}</div>`:''}${h||'<p class="note" style="margin-top:16px">No trips yet. Tap Start a trip to record your first one.</p>'}<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="report">Mileage report for taxes</button>${S.trips.length>1?'<button type="button" data-act="combine">Combine trips</button>':''}</div><details><summary>Privacy and backup</summary><div class="row"><button type="button" data-act="pinSet">${CK?.w?'Login: on ('+esc(CK.user)+')':CK?'Passcode lock: on':'Set up login'}</button><button type="button" data-act="backup">Download backup</button><button type="button" data-act="restore">Restore backup</button></div></details>
   <p class="note" style="margin-top:12px"><a href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p><div class="acts"><button type="button" class="ghost" data-act="reload" style="margin-right:auto">Reload app</button><button type="button" data-act="newTrip">+ Add a past trip</button><button class="pri" value="cancel">Close</button></div>`)}
+let CSEL=new Set();
+function tripOrder(a,b){return (a.start+(a.began||0))>(b.start+(b.began||0))?1:-1}
+function combinePreview(ts){const cur=ts[0].cur||'USD';let miles=0,spent=0,places=0,mixed=false;
+  for(const t of ts){miles+=distOf(t).v;places+=numberingCount(t);for(const e of t.exp){const c=e.cur||t.cur;const v=hv(e,t);if((t.cur||'USD')===cur)spent+=v;else mixed=true}}
+  return{cur,miles,spent,places,mixed,start:ts.map(t=>t.start).sort()[0],end:ts.map(t=>t.end).sort().pop(),nexp:ts.reduce((a,t)=>a+t.exp.length,0)}}
+function combineDlg(ids){const ts=S.trips.filter(t=>ids.includes(t.id)).sort(tripOrder);if(ts.length<2)return;const pv=combinePreview(ts);
+  const nm=ts.length===2?ts[0].name+' + '+ts[1].name:ts[0].name+' + '+(ts.length-1)+' more';
+  openDlg(`<h2>Combine ${ts.length} trips</h2>${ts.map(t=>`<div class="exp"><span>${esc(t.name)}<br><span class="note">${esc(dayName(t.start))} · ${fmtD(distOf(t).v)}</span></span><b>${money(t.exp.reduce((a,e)=>a+hv(e,t),0),t)}</b></div>`).join('')}
+  <h3 style="margin-top:14px">Together</h3><div class="exp"><span>Dates</span><b>${esc(dayName(pv.start))}${pv.end!==pv.start?' to '+esc(dayName(pv.end)):''}</b></div>
+  <div class="exp"><span>Distance</span><b>${fmtD(pv.miles)}</b></div><div class="exp"><span>Places</span><b>${pv.places}</b></div>
+  <div class="exp"><span>Spent (${esc(pv.cur)})</span><b>${pv.mixed?'about ':''}${money(pv.spent,{cur:pv.cur})}</b></div>
+  ${F('cname','Name of the combined trip',nm,'text','required')}
+  <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:400"><input type="checkbox" name="keep" style="width:auto;min-height:0"> Also keep the separate trips</label>
+  <p class="note">Totals use ${esc(pv.cur)}, the home currency of “${esc(ts[0].name)}”.</p>
+  <div class="acts"><button type="button" data-act="combine" style="margin-right:auto">Back</button><button class="pri" value="ok">Combine</button></div>`,fd=>{
+    mergeTrips(ts,fd.get('cname').trim()||nm,!!fd.get('keep')).then(t=>{S.cur=t.id;dayF='all';openStop=null;save();render(true);summary(t);toast('Trips combined')},e=>toast('Could not combine: '+e.message))})}
+async function mergeTrips(ts,name,keep){const cur=ts[0].cur||'USD',cp=x=>JSON.parse(JSON.stringify(x));
+  const o={...cp(ts[0]),id:uid(),name,start:ts.map(t=>t.start).sort()[0],end:ts.map(t=>t.end).sort().pop(),stops:[],path:[],exp:[],cur,live:undefined,merged:ts.map(t=>t.name)};
+  for(const t of ts){const idm={};for(const st of t.stops){const n={...cp(st)};if(keep){n.id=uid();idm[st.id]=n.id}o.stops.push(n)}
+    o.path.push(...cp(t.path||[]));
+    for(const e0 of t.exp){const e=cp(e0);e.cur=e.cur||t.cur||cur;if(e.stop&&idm[e.stop])e.stop=idm[e.stop];
+      if(e.cur===cur)delete e.rate;else if(!(e.cur!==(t.cur||cur)&&e.rate&&(t.cur||cur)===cur)){
+        const base=e.cur!==(t.cur||cur)&&e.rate?e.rate*await getRate(t.cur||cur,cur):await getRate(e.cur,cur);e.rate=base}
+      if(keep){const nid=uid();if(e.rc){try{const bl=await getRc(e.id);bl&&await putRc(nid,bl)}catch(x){}}e.id=nid}o.exp.push(e)}}
+  o.stops.sort((a,b)=>a.s<b.s?-1:1);o.path.sort((a,b)=>a[2]-b[2]);
+  const ss=[];for(const st of o.stops){const l=ss[ss.length-1];if(l&&km([l.lat,l.lng],[st.lat,st.lng])<0.15&&mins(l.e,st.s)<12*60){if(st.e>l.e)l.e=st.e;if(!l.name)l.name=st.name;o.exp.forEach(e=>{if(e.stop===st.id)e.stop=l.id});continue}ss.push(st)}o.stops=ss;
+  const ms=[...new Set(ts.map(t=>t.mode||'car'))];o.mode=ms.length===1?ms[0]:ts[0].mode;
+  const od=ts.every(t=>t.odo&&t.odo.end>t.odo.start)?ts.reduce((a,t)=>a+(t.odo.end-t.odo.start),0):0;o.odo=od?{start:ts[0].odo.start,end:+(ts[0].odo.start+od).toFixed(1)}:undefined;
+  if(!keep)S.trips=S.trips.filter(t=>!ts.includes(t));S.trips.push(o);return o}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
   if(t.live)unwatch();t.exp.forEach(e=>e.rc&&delRc(e.id));S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
@@ -567,15 +598,23 @@ function summary(t){const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const by={};t.exp
   const loose=t.exp.filter(e=>!e.stop);
   const ms=w=>new Date(w).getTime();const byCur={};t.exp.forEach(e=>{const c=e.cur||t.cur;byCur[c]=byCur[c]||[0,0];byCur[c][0]+= +e.amt;byCur[c][1]+=hv(e,t)});
   const expLine=e=>`<div class="exp" style="padding-left:38px"><span>${esc(e.cat)}${e.note?' · '+esc(e.note):''}</span><span>${fmtE(e,t)}</span></div>`;
+  const fo=econ(t),fpm=fo.cost&&fo.d?fo.cost/fo.d:(fo.price&&fo.rated?fo.price/fo.rated:0);let cumD=0,cumDr=0,cumS=0,first=null,legD=0,legDr=0,legT=0;
+  const spAt=s=>t.exp.filter(e=>e.stop===s.id).reduce((a,e)=>a+hv(e,t),0);
+  const det=s=>{const r=[];if(prev){r.push(['From '+esc(prev.name||'previous place'),fmtD(legD)+(legT>0?' · '+dur(legT):'')]);if(fpm&&legDr)r.push(['Fuel for that drive (about)',money(legDr*fpm,t)])}
+    const sp=spAt(s);if(sp)r.push(['Spent here',money(sp,t)]);
+    if(prev){r.push(['Since '+esc(first.name||'the start'),fmtD(cumD)]);r.push(['Spent so far',money(cumS,t)]);if(fpm&&cumDr)r.push(['Fuel so far (about)',money(cumDr*fpm,t)])}
+    return`<div class="pdet" data-for="${s.id}" hidden style="margin:2px 0 8px 38px;padding:8px 12px;border-radius:12px;background:var(--card)">${r.map(([a,b])=>`<div class="exp"><span>${a}</span><b>${b}</b></div>`).join('')||'<p class="note">Nothing logged here yet.</p>'}</div>`};
   let tl='',prev=null;const days=[...new Set([...st.map(x=>x.s.slice(0,10)),...t.exp.map(e=>e.day)])].sort();
   for(const d of days){tl+=`<div class="mon" style="margin-top:14px">${esc(dayName(d))}</div>`;
-    for(const s of st.filter(x=>x.s.slice(0,10)===d)){
-      if(prev){const a0=prev.te||ms(prev.e)-6e4,a1=s.ts||ms(s.s)+6e4;let i0=t.path.findIndex(q=>q[2]>=a0);if(i0<0)i0=t.path.length;const pts=t.path.slice(Math.max(0,i0-1)).filter((q,i)=>i===0&&i0>0||q[2]>=a0&&q[2]<=a1).filter(q=>q[2]<=a1);const g={};for(const l of legs(t,pts))if(!l.jump)g[l.m]=(g[l.m]||0)+l.d/KU();
-        const txt=Object.entries(g).filter(([,v])=>v>=0.1).map(([m,v])=>swatch(m)+(MODES[m]||MODES.other)[0]+' '+fmtD(v)).join(' · ');const tm=Math.round(((s.ts||ms(s.s))-(prev.te||ms(prev.e)))/6e4);
+    const sd=st.filter(x=>x.s.slice(0,10)===d),dlS=loose.filter(e=>e.day===d).reduce((a,e)=>a+hv(e,t),0);let addedL=false;
+    for(const s of sd){
+      if(prev){const a0=prev.te||ms(prev.e)-6e4,a1=s.ts||ms(s.s)+6e4;let i0=t.path.findIndex(q=>q[2]>=a0);if(i0<0)i0=t.path.length;const pts=t.path.slice(Math.max(0,i0-1)).filter((q,i)=>i===0&&i0>0||q[2]>=a0&&q[2]<=a1).filter(q=>q[2]<=a1);const g={};for(const l of legs(t,pts))if(!l.jump)g[l.m]=(g[l.m]||0)+l.d/KU();legD=Object.values(g).reduce((a,v)=>a+v,0);legDr=g.car||0;cumD+=legD;cumDr+=legDr;
+        const txt=Object.entries(g).filter(([,v])=>v>=0.1).map(([m,v])=>swatch(m)+(MODES[m]||MODES.other)[0]+' '+fmtD(v)).join(' · ');const tm=Math.round(((s.ts||ms(s.s))-(prev.te||ms(prev.e)))/6e4);legT=tm;
         if(txt||tm>0)tl+=`<div class="note" style="padding:4px 0 4px 38px;border-left:2px dashed var(--line);margin-left:13px">${txt||'Travel'}${tm>0?' · '+dur(tm):''}</div>`}
       tl+=`<div class="pl" data-act="focusPl" data-id="${s.id}" style="cursor:pointer"><div class="num${s.manual?' m':''}">${nums[s.id]}</div><div><div style="font-weight:600;overflow-wrap:anywhere">${esc(s.name||'Unnamed place')}</div><div class="note">${hm(s.s)}${mins(s.s,s.e)?'–'+hm(s.e)+' · '+dur(mins(s.s,s.e)):''}</div></div><div style="white-space:nowrap;font-weight:600">${t.exp.some(e=>e.stop===s.id)?money(t.exp.filter(e=>e.stop===s.id).reduce((a,e)=>a+hv(e,t),0),t):''}</div></div>`;
+      if(!first)first=s;cumS+=spAt(s);if(s===sd[sd.length-1]){cumS+=dlS;addedL=true}tl+=det(s);
       tl+=t.exp.filter(e=>e.stop===s.id).map(expLine).join('');prev=s}
-    const dl=loose.filter(e=>e.day===d);if(dl.length)tl+=`<div class="note" style="margin-top:6px">Other spending this day</div>`+dl.map(e=>expLine(e).replace('padding-left:38px','padding-left:0')).join('')}
+    const dl=loose.filter(e=>e.day===d);if(!addedL)cumS+=dlS;if(dl.length)tl+=`<div class="note" style="margin-top:6px">Other spending this day</div>`+dl.map(e=>expLine(e).replace('padding-left:38px','padding-left:0')).join('')}
   openDlg(`<button value="cancel" formnovalidate class="mapx">Close</button><div id="smap" role="region" aria-label="Map of the whole trip"></div><h2>${esc(t.name)}</h2><p class="note">${esc(dayName(t.start))}${multi?' to '+esc(dayName(t.end)):''} · ${st.length} places${t.began&&t.ended?' · '+dur(Math.round((t.ended-t.began)/60000)):''}${t.live?' · recording now':''}</p>
   <div class="two" style="margin:12px 0"><div class="stat"><b style="font-size:32px">${fmtD(distOf(t).v)}</b><span>travelled</span></div><div class="stat"><b style="font-size:32px">${money(tot,t)}</b><span>total spent</span></div></div>
   <h3 style="margin:16px 0 4px">Timeline</h3>${tl||'<p class="note">No places yet.</p>'}
@@ -632,8 +671,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     clearPath:()=>ask('Clear the route line?','The route line for this trip will be removed. Places and expenses stay.','Clear route',()=>{t.path=[];save();render()}),
     delTrip:()=>delTrip(t.id),delTripId:()=>delTrip(b.dataset.id),
     editTripId:()=>{const x=S.trips.find(y=>y.id===b.dataset.id);x&&tripDlg(x)},
-    focusPl:()=>{if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
+    focusPl:()=>{const pd=form.querySelector(`.pdet[data-for="${b.dataset.id}"]`);if(pd){form.querySelectorAll('.pdet').forEach(x=>{if(x!==pd)x.hidden=true});pd.hidden=!pd.hidden}
+      if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();if(!pd)document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
     modeF:()=>tripsDlg(b.dataset.m),
+    combine:()=>{CSEL=new Set();tripsDlg('all',CSEL)},
+    pickC:()=>{const id=b.dataset.id;if(S.trips.find(t=>t.id===id)?.live){toast('Stop that trip first, then you can combine it');return}CSEL.has(id)?CSEL.delete(id):CSEL.add(id);const y=dlg.querySelector('form').scrollTop;tripsDlg('all',CSEL);form.scrollTop=y},
+    combineGo:()=>combineDlg([...CSEL]),
     viewTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;tab='stops';save();dlg.close();render(true);summary(trip())},
     openTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;save();dlg.close();render(true)},
     search:async()=>{const q=$('#f_q').value.trim();if(!q)return;const box=$('#res');box.textContent='Searching…';
