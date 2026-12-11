@@ -41,6 +41,7 @@ dialog.full{max-height:100vh;height:100%;border-radius:0;padding-top:20px}dialog
 .side{display:flex;flex-direction:column}
 .top{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 header.bar{position:sticky;top:0;z-index:950;background:var(--bg);padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+#homeT{flex:1;font-size:26px;color:var(--acc);padding-left:4px}#homeBtn{padding:0 10px}.home h2{font-size:28px;margin:20px 0 4px}.home .see{width:100%;margin-top:12px}
 header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:Archivo,Inter,sans-serif;font-size:18px;background:transparent}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .top select{flex:1;font-weight:600}
@@ -119,7 +120,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 </style>
 </head>
 <body>
-<header class="bar"><select id="tripSel" aria-label="Choose trip"></select><button id="tripsBtn">myTrip</button><button id="tripEdit">Edit</button></header>
+<header class="bar"><button id="homeBtn" aria-label="Back to home">‹ Home</button><h1 id="homeT">myTrip</h1><select id="tripSel" aria-label="Choose trip"></select><button id="tripsBtn">myTrip</button><button id="tripEdit">Edit</button></header>
 <div class="app">
   <div id="map" role="region" aria-label="Trip map"></div>
   <div class="side">
@@ -338,9 +339,11 @@ function render(fit){
   $('#tripSel').innerHTML=(S.trips.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc(x.live?'● ':'')}${esc(x.name)}</option>`).join('')||'<option value="">myTrip</option>')+'<option value="__new">+ Plan a trip by dates…</option>';
   $('#bbar').innerHTML=barHTML(t);
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
-  $('#tripEdit').style.display=t?'':'none';
+  $('#tripEdit').style.display=t?'':'none';$('#homeBtn').style.display=t?'':'none';$('#homeT').style.display=t?'none':'';$('#tripsBtn').style.display=t?'none':'';document.querySelector('.top').style.display=t||liveTrip()?'':'none';$('#tripSel').style.display=t?'':'none';
+  document.querySelector('.tabs').style.display=t?'':'none';
+  if(!t&&S.trips.length){$('#stats').innerHTML='';$('#days').innerHTML='';$('#days').style.display='none';$('#pane').innerHTML=homeHTML();drawMap();return}
   if(!t){$('#stats').innerHTML='';$('#days').innerHTML='';
-    $('#pane').innerHTML=tab==='help'?helpHTML():`<div class="empty"><h2>Record every place, stop and spend on one map</h2><p class="note">Tap <b>Start a trip</b> before you drive. It opens your navigation app; come back and tap <b>Pause here</b> at each stop and log fuel, food and drinks. Tap <b>Stop</b> at the end to see miles, fuel economy and spending. Everything stays on this phone.</p><div class="row" style="margin-top:16px"><button data-act="newTrip">Plan a past trip by dates</button><button data-act="trips">myTrip: all my trips</button></div></div>`;
+    $('#pane').innerHTML=`<div class="empty"><h2>Record every place, stop and spend on one map</h2><p class="note">Tap <b>Start a trip</b> before you drive. It opens your navigation app; come back and tap <b>Pause here</b> at each stop and log fuel, food and drinks. Tap <b>Stop</b> at the end to see miles, fuel economy and spending. Everything stays on this phone.</p><div class="row" style="margin-top:16px"><button data-act="newTrip">Plan a past trip by dates</button><button data-act="trips">myTrip: all my trips</button></div></div>`;
     drawMap();return}
   const days=dayList(t);if(dayF!=='all'&&!days.includes(dayF))dayF='all';
   const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);
@@ -351,6 +354,13 @@ function render(fit){
   drawMap(fit);
 }
 const numberingCount=t=>Object.keys(numbering(t)).length;
+function homeHTML(){const lt=liveTrip();const list=S.trips.slice().sort((a,b)=>tripOrder(b,a)).slice(0,5);
+  const row=t=>{const [y,m,d]=t.start.split('-').map(Number);const dt=new Date(y,m-1,d);const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);
+    return`<div class="trow2" data-act="openTrip" data-id="${esc(t.id)}" role="button" tabindex="0"><div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{month:'short'}))}</span></div>
+    <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${numberingCount(t)} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`};
+  return`<div class="home">${lt?`<button class="pri see" data-act="openTrip" data-id="${esc(lt.id)}">Open the trip you’re recording</button>`:''}
+  <h2>Recent trips</h2><p class="note">Tap a trip to see its places and expenses, or to add and edit them.</p>${list.map(row).join('')}
+  <button class="see" data-act="trips">See all trips</button><button class="see ghost" data-act="newTrip">+ Plan a past trip by dates</button></div>`}
 function dayList(t){const s=new Set([...t.stops.map(x=>x.s.slice(0,10)),...t.exp.map(e=>e.day)]);const a=[...s].filter(Boolean).sort();return a}
 function stopsHTML(t,days){
   const nums=numbering(t);const st=visStops(t);
@@ -457,7 +467,7 @@ async function mergeTrips(ts,name,keep){const cur=ts[0].cur||'USD',cp=x=>JSON.pa
   if(!keep)S.trips=S.trips.filter(t=>!ts.includes(t));S.trips.push(o);return o}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
-  if(t.live)unwatch();t.exp.forEach(e=>e.rc&&delRc(e.id));S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=S.trips[0]?.id||null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
+  if(t.live)unwatch();t.exp.forEach(e=>e.rc&&delRc(e.id));S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
 function ask(title,msg,okLabel,fn){openDlg(`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok" style="background:#d4281c;border-color:#d4281c">${esc(okLabel)}</button></div>`,()=>{fn()})}
 function repData(y){const trips=S.trips.filter(t=>!t.live&&(t.purpose||'personal')!=='personal'&&t.start.slice(0,4)===String(y)).sort((a,b)=>a.start<b.start?-1:1);
   const rows=trips.map(t=>{const mi=distOf(t).drive;const p=t.purpose;const rate=rateFor(y,p);const ex=t.exp.filter(e=>e.cat==='Parking'||e.cat==='Tolls').reduce((a,e)=>a+hv(e,t),0);
@@ -682,7 +692,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     pickC:()=>{const id=b.dataset.id;if(S.trips.find(t=>t.id===id)?.live){toast('Stop that trip first, then you can combine it');return}CSEL.has(id)?CSEL.delete(id):CSEL.add(id);const y=dlg.querySelector('form').scrollTop;tripsDlg('all',CSEL);form.scrollTop=y},
     combineGo:()=>combineDlg([...CSEL]),
     viewTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;tab='stops';save();dlg.close();render(true);summary(trip())},
-    openTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;save();dlg.close();render(true)},
+    openTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;tab='stops';save();dlg.close();render(true);scrollTo(0,0)},
     search:async()=>{const q=$('#f_q').value.trim();if(!q)return;const box=$('#res');box.textContent='Searching…';
       try{const r=await osm('search?limit=6&q='+encodeURIComponent(q));box.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-act="pickRes" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">No matches</p>';box._r=r}catch(err){box.textContent='Search failed. Check your connection, or tap the map instead.'}},
     pickRes:()=>{const x=$('#res')._r[+b.dataset.i];const v=curPlaceVals();placeDlg({...v,lat:+x.lat,lng:+x.lon,name:v.name||x.name||x.display_name.split(',')[0],addr:x.display_name});mapOn()&&map.setView([+x.lat,+x.lon],15)},
@@ -717,7 +727,7 @@ $('#pane').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return
   else s[f]=v;
   const t=trip();t.stops.sort((a,b)=>a.s<b.s?-1:1);const d=s.s.slice(0,10);if(d<t.start)t.start=d;if(d>t.end)t.end=d;save();render()});
 $('#tripSel').addEventListener('change',e=>{if(e.target.value==='__new'){render();tripDlg();return}if(!e.target.value)return;S.cur=e.target.value;dayF='all';openStop=null;save();render(true)});
-$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();
+$('#homeBtn').onclick=()=>{S.cur=null;dayF='all';openStop=null;tab='stops';save();render();scrollTo(0,0)};$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();
 $('#live').addEventListener('change',e=>{if(e.target.id==='curLive'){const t=liveTrip();t.live.cur=e.target.value;save();toast('New expenses will be in '+e.target.value);return}if(e.target.id!=='modeSel')return;const t=liveTrip();t.live.mode=e.target.value;S.lastMode=e.target.value;save();render();toast('Now travelling by '+MODES[e.target.value][0].toLowerCase())});
 
 function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.createElement('div');d.id='lock';
@@ -788,7 +798,7 @@ function codeDlg(code,lead){const txt=`myTrip recovery code\n\nUsername: ${CK.us
   $('#cSave').onclick=()=>download('mytrip-recovery-code.txt',txt,'text/plain');
   $('#cOk').onchange=e=>{$('#cDone').disabled=!e.target.checked};dlg.oncancel=e=>{if($('#cDone')&&$('#cDone').disabled)e.preventDefault()}}
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(CK&&!liveTrip()&&hidAt&&Date.now()-hidAt>5*60e3)location.reload()});
-function start(){if(liveTrip())watch();render(true)}
+function start(){const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 if(ENC)lockScreen();else start();
