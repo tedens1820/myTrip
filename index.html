@@ -41,7 +41,7 @@ dialog.full{max-height:100vh;height:100%;border-radius:0;padding-top:20px}dialog
 .side{display:flex;flex-direction:column}
 .top{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 header.bar{position:sticky;top:0;z-index:950;background:var(--bg);padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
-#homeT{flex:1;font-size:26px;color:var(--acc);padding-left:4px}#homeBtn{padding:0 10px}.home h2{font-size:28px;margin:20px 0 4px}.home .see{width:100%;margin-top:12px}
+#homeT{flex:1;font-size:26px;color:var(--acc);padding-left:4px}#homeBtn{padding:0 10px}.home h2{font-size:28px;margin:20px 0 4px}.sug{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.sug img,.sug .ph{width:84px;height:84px;border-radius:12px;object-fit:cover;background:var(--card);display:grid;place-items:center;font-size:28px}.sug .nm{font-weight:600}.sug .note{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}a.btnl{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;color:inherit;text-decoration:none}.home .see{width:100%;margin-top:12px}
 header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:Archivo,Inter,sans-serif;font-size:18px;background:transparent}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .top select{flex:1;font-weight:600}
@@ -341,7 +341,7 @@ function render(fit){
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
   $('#tripEdit').style.display=t?'':'none';$('#homeBtn').style.display=t?'':'none';$('#homeT').style.display=t?'none':'';$('#tripsBtn').style.display=t?'none':'';document.querySelector('.top').style.display=t||liveTrip()?'':'none';$('#tripSel').style.display=t?'':'none';
   document.querySelector('.tabs').style.display=t?'':'none';
-  if(!t&&S.trips.length){$('#stats').innerHTML='';$('#days').innerHTML='';$('#days').style.display='none';$('#pane').innerHTML=homeHTML();drawMap();return}
+  if(!t){$('#stats').innerHTML='';$('#days').innerHTML='';$('#days').style.display='none';$('#pane').innerHTML=homeHTML();drawMap();if(S.near)loadNear();return}
   if(!t){$('#stats').innerHTML='';$('#days').innerHTML='';
     $('#pane').innerHTML=`<div class="empty"><h2>Record every place, stop and spend on one map</h2><p class="note">Tap <b>Start a trip</b> before you drive. It opens your navigation app; come back and tap <b>Pause here</b> at each stop and log fuel, food and drinks. Tap <b>Stop</b> at the end to see miles, fuel economy and spending. Everything stays on this phone.</p><div class="row" style="margin-top:16px"><button data-act="newTrip">Plan a past trip by dates</button><button data-act="trips">myTrip: all my trips</button></div></div>`;
     drawMap();return}
@@ -354,13 +354,29 @@ function render(fit){
   drawMap(fit);
 }
 const numberingCount=t=>Object.keys(numbering(t)).length;
-function homeHTML(){const lt=liveTrip();const list=S.trips.slice().sort((a,b)=>tripOrder(b,a)).slice(0,5);
-  const row=t=>{const [y,m,d]=t.start.split('-').map(Number);const dt=new Date(y,m-1,d);const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);
-    return`<div class="trow2" data-act="openTrip" data-id="${esc(t.id)}" role="button" tabindex="0"><div class="dte"><b>${d}</b><span>${esc(dt.toLocaleDateString(undefined,{month:'short'}))}</span></div>
-    <div><div class="nm">${t.live?'● ':''}${esc(t.name)}</div><div class="note">${modesOf(t).map(m=>swatch(m)+MODES[m][0]).join(' ')}</div><div class="note">${numberingCount(t)} places · ${fmtD(distOf(t).v)}</div></div><div class="tot">${money(tot,t)}</div></div>`};
+function homeHTML(){const lt=liveTrip();const nr=S.near||{};
   return`<div class="home">${lt?`<button class="pri see" data-act="openTrip" data-id="${esc(lt.id)}">Open the trip you’re recording</button>`:''}
-  <h2>Recent trips</h2><p class="note">Tap a trip to see its places and expenses, or to add and edit them.</p>${list.map(row).join('')}
-  <button class="see" data-act="trips">See all trips</button><button class="see ghost" data-act="newTrip">+ Plan a past trip by dates</button></div>`}
+  <h2>Places to visit</h2><p class="note">Type a zip code, city or country to see places worth a visit nearby.</p>
+  <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input id="nearQ" aria-label="Zip code, city or country" placeholder="Zip code, city or country" value="${esc(nr.q||'')}" enterkeyhint="search" style="flex:1"><button class="pri" data-act="nearGo">Search</button></div>
+  <button class="ghost" data-act="nearMe" style="margin-top:4px;padding-left:0">◎ Use my location</button>
+  <div id="near">${nr.lat?'<p class="note">Loading places…</p>':''}</div></div>`}
+let NEAR=null;
+async function loadNear(force){const nr=S.near;const box=$('#near');if(!nr||!box)return;
+  if(NEAR&&NEAR.key===nr.lat+','+nr.lng&&!force)return showNear();box.innerHTML='<p class="note">Finding places near '+esc(nr.label)+'…</p>';
+  try{const u='https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord='+nr.lat+'%7C'+nr.lng+'&ggsradius=10000&ggslimit=40&prop=coordinates%7Cpageimages%7Cdescription%7Cextracts&exintro=1&explaintext=1&exsentences=3&exlimit=max&piprop=thumbnail&pithumbsize=400';
+    const j=await (await fetch(u)).json();const pg=Object.values((j.query||{}).pages||{}).filter(x=>x.coordinates&&!/^(List of|Timeline of)/.test(x.title)&&!/school|district|census|county|zip code|neighborhood|unincorporated/i.test(x.description||''));
+    pg.forEach(x=>x.km=km([nr.lat,nr.lng],[x.coordinates[0].lat,x.coordinates[0].lon]));pg.sort((a,b)=>(!!b.thumbnail-!!a.thumbnail)||a.km-b.km);
+    NEAR={key:nr.lat+','+nr.lng,list:pg.slice(0,20)};showNear()}catch(e){box.innerHTML='<p class="note">Couldn’t load places. Check your connection and try again.</p>'}}
+function showNear(){const box=$('#near');if(!box)return;const nr=S.near;
+  box.innerHTML=`<div class="mon">Near ${esc(nr.label)}</div>`+(NEAR.list.length?NEAR.list.map((x,i)=>`<div class="sug" data-act="nearOpen" data-i="${i}" role="button" tabindex="0">${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="" loading="lazy">`:'<div class="ph">📍</div>'}<div><div class="nm">${esc(x.title)}</div><div class="note">${esc(x.description||'')}</div><div class="note">${fmtD(x.km/KU())} away</div></div></div>`).join(''):'<p class="note">No places found nearby. Try a bigger city.</p>')+'<p class="note" style="margin-top:10px">Places and photos from Wikipedia.</p>'}
+async function nearSet(q){const box=$('#near');box.innerHTML='<p class="note">Looking up '+esc(q)+'…</p>';
+  try{const r=await osm('search?limit=1&q='+encodeURIComponent(q));if(!r.length){box.innerHTML='<p class="note">Couldn’t find “'+esc(q)+'”. Try a city name or a zip code.</p>';return}
+    const x=r[0];S.near={q,lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),label:(x.name||x.display_name.split(',')[0])+(x.address?.state&&x.name!==x.address.state?', '+x.address.state:'')};save();loadNear(true)}
+  catch(e){box.innerHTML='<p class="note">Couldn’t look that up. Check your connection.</p>'}}
+function nearDlg(x){const c=x.coordinates[0],dest=c.lat.toFixed(5)+','+c.lon.toFixed(5);
+  openDlg(`${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin-bottom:12px">`:''}<h2>${esc(x.title)}</h2><p class="note">${esc(x.description||'')} · ${fmtD(x.km/KU())} from ${esc(S.near.label)}</p>
+  <p>${esc(x.extract||'')}</p><p class="note"><a href="https://en.wikipedia.org/?curid=${x.pageid}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>
+  <div class="acts"><button value="cancel" formnovalidate style="margin-right:auto">Close</button><a class="btnl" href="${esc(navURL(S.nav&&S.nav!=='none'?S.nav:'google',dest))}" target="_blank" rel="noopener">Directions</a><button type="button" class="pri" data-act="nearTrip">Start a trip here</button></div>`);form.dataset.dest=dest;form.dataset.nm=x.title}
 function dayList(t){const s=new Set([...t.stops.map(x=>x.s.slice(0,10)),...t.exp.map(e=>e.day)]);const a=[...s].filter(Boolean).sort();return a}
 function stopsHTML(t,days){
   const nums=numbering(t);const st=visStops(t);
@@ -587,9 +603,9 @@ async function stopHere(t,label){toast('Getting your location…');
     const s={id:uid(),ts:Date.now(),te:Date.now(),manual:true,live:true,lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),pid:'',name:label||'',addr:'',s:w,e:w,note:''};
     t.stops.push(s);t.stops.sort((a,b)=>a.s<b.s?-1:1);if(t.end<w.slice(0,10))t.end=w.slice(0,10);save();render();mapOn()&&map.setView([s.lat,s.lng],15);nameOne(t,s);return s}
   catch(e){toast(e.code===1?'Location is blocked. Allow location for this site in your browser settings.':'Could not get your location. Try again, or add the place by hand.');return null}}
-function startDlg(){
+function startDlg(pre){pre=pre||{};
   const modeSel=(id,v)=>`<select id="${id}" name="mode">${Object.entries(MODES).map(([k,m])=>`<option value="${k}"${k===v?' selected':''}>${m[0]}</option>`).join('')}</select>`;
-  openDlg(`<h2>Start a trip</h2>${F('name','Trip name','','text','placeholder="e.g. Weekend drive" required')}<div class="two"><div><label for="f_mode">How are you travelling?</label>${modeSel('f_mode',S.lastMode||'car')}</div><div><label for="f_purp">Trip type</label><select id="f_purp" name="purp">${Object.entries(PURP).map(([k,v])=>`<option value="${k}"${k===(S.lastPurp||'personal')?' selected':''}>${v}</option>`).join('')}</select></div></div>${F('dest','Where to? (optional)','','text','placeholder="Destination for navigation"')}
+  openDlg(`<h2>Start a trip</h2>${F('name','Trip name',pre.name||'','text','placeholder="e.g. Weekend drive" required')}<div class="two"><div><label for="f_mode">How are you travelling?</label>${modeSel('f_mode',S.lastMode||'car')}</div><div><label for="f_purp">Trip type</label><select id="f_purp" name="purp">${Object.entries(PURP).map(([k,v])=>`<option value="${k}"${k===(S.lastPurp||'personal')?' selected':''}>${v}</option>`).join('')}</select></div></div>${F('dest','Where to? (optional)',pre.dest||'','text','placeholder="Destination for navigation"')}
   <label for="f_nav">Navigate with</label><select id="f_nav" name="nav">${Object.entries(NAV).map(([k,v])=>`<option value="${k}"${(S.nav||'google')===k?' selected':''}>${v}</option>`).join('')}</select>
   <div class="two"><div>${curSel(S.lastCur||guessCur(),'cur','f_cur','Home currency (totals)')}</div><div>${F('odoS','Odometer (optional)','','number','min="0" step="0.1"')}</div></div>
   <p class="note">Your starting point is saved now. Tap <b>Pause here</b> whenever you stop, and log spending as you go. Changing from car to flight, ship or anything else? Switch it on the recording card. Navigation opens only for car, bus, bike and walking.</p>
@@ -688,6 +704,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     focusPl:()=>{const pd=form.querySelector(`.pdet[data-for="${b.dataset.id}"]`);if(pd){form.querySelectorAll('.pdet').forEach(x=>{if(x!==pd)x.hidden=true});pd.hidden=!pd.hidden}
       if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();if(!pd)document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
     modeF:()=>tripsDlg(b.dataset.m),
+    nearGo:()=>{const q=$('#nearQ').value.trim();if(q)nearSet(q)},
+    nearMe:async()=>{const box=$('#near');box.innerHTML='<p class="note">Getting your location…</p>';try{const c=await here();let label='your location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=a.city||a.town||a.village||a.county||label}catch(e){}
+      S.near={q:'',lat:+c.latitude.toFixed(4),lng:+c.longitude.toFixed(4),label};save();$('#nearQ').value='';loadNear(true)}catch(e){box.innerHTML='<p class="note">Couldn’t get your location. Allow location for myTrip, or type a city instead.</p>'}},
+    nearOpen:()=>nearDlg(NEAR.list[+b.dataset.i]),
+    nearTrip:()=>{const d=form.dataset.dest,n=form.dataset.nm;startDlg({name:n,dest:d})},
     combine:()=>{CSEL=new Set();tripsDlg('all',CSEL)},
     pickC:()=>{const id=b.dataset.id;if(S.trips.find(t=>t.id===id)?.live){toast('Stop that trip first, then you can combine it');return}CSEL.has(id)?CSEL.delete(id):CSEL.add(id);const y=dlg.querySelector('form').scrollTop;tripsDlg('all',CSEL);form.scrollTop=y},
     combineGo:()=>combineDlg([...CSEL]),
@@ -719,7 +740,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     pick:()=>{const v=curPlaceVals();dlg.close();document.body.classList.add('picking');toast('Tap the map where the place is');picking=p=>{placeDlg({...v,lat:p[0],lng:p[1]})}}
   })[a]?.();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.trow2')){e.target.click();return}if(e.key==='Enter'&&e.target.id==='f_q'){e.preventDefault();form.querySelector('[data-act=search]').click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nearQ'){e.preventDefault();const q=e.target.value.trim();if(q)nearSet(q);return}if(e.key==='Enter'&&e.target.matches('.trow2,.sug')){e.target.click();return}if(e.key==='Enter'&&e.target.id==='f_q'){e.preventDefault();form.querySelector('[data-act=search]').click()}});
 $('#pane').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const s=trip().stops.find(x=>x.id===e.target.closest('[data-stop]').dataset.stop);const v=e.target.value.trim();
   if(f==='day'){if(!v)return;const ed=s.e.slice(0,10)>s.s.slice(0,10);s.s=v+s.s.slice(10);s.e=(ed?s.e.slice(0,10):v)+s.e.slice(10);trip().exp.forEach(x=>{if(x.stop===s.id)x.day=v})}
   else if(f==='st'){if(!v)return;s.s=s.s.slice(0,11)+v;if(s.e<s.s)s.e=s.s}
