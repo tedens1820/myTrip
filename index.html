@@ -208,10 +208,14 @@ function distBy(t){const by={};for(const g of legs(t))if(!g.jump)by[g.m]=(by[g.m
 const distOf=t=>{const by=distBy(t);const tot=Object.values(by).reduce((a,v)=>a+v,0);
   return (t.odo&&t.odo.end>t.odo.start)?{v:tot>0?tot-(by.car||0)+(t.odo.end-t.odo.start):t.odo.end-t.odo.start,drive:t.odo.end-t.odo.start,odo:true,by}:{v:tot,drive:by.car||0,odo:false,by}};
 const modesOf=t=>{const m=new Set(Object.keys(distBy(t)));if(t.mode)m.add(t.mode);if(!m.size)m.add('car');return[...m].sort((a,b)=>Object.keys(MODES).indexOf(a)-Object.keys(MODES).indexOf(b))};
-function drawPath(lg,t,pts,b){let seg=[],cur=null;const flush=()=>{if(seg.length>1){const M=MODES[cur]||MODES.other;L.polyline(seg,{color:M[1],weight:cur==='flight'?3:5,opacity:.9,dashArray:M[2]}).addTo(lg)}seg=[]};
+const LEGC=['#ff5a1f','#2b7de9','#16a34a','#9333ea','#e11d48','#0891b2','#ca8a04','#db2777','#4f46e5','#65a30d'];
+const legStops=t=>{const n=numbering(t);return t.stops.filter(s=>n[s.id]).map(s=>s.ts||new Date(s.s).getTime())};
+const legIdx=(starts,ts)=>{let k=-1;for(const x of starts)if(x<=ts)k++;return Math.max(0,Math.min(k,Math.max(0,starts.length-2)))};
+function drawPath(lg,t,pts,b,colOf){let seg=[],cur=null,cc=null;const flush=()=>{if(seg.length>1){const M=MODES[cur]||MODES.other;const [c0,w0]=(cc||'').split('|');L.polyline(seg,{color:c0||M[1],weight:cur==='flight'?3:(+w0||5),opacity:.9,dashArray:M[2]}).addTo(lg)}seg=[]};
   for(const g of legs(t,pts)){if(b){b.push([g.a[0],g.a[1]],[g.b[0],g.b[1]])}
     if(g.jump){flush();L.polyline([[g.a[0],g.a[1]],[g.b[0],g.b[1]]],{color:'#6b7280',weight:2,dashArray:'4 8'}).addTo(lg);continue}
-    if(g.m!==cur){flush();cur=g.m}if(!seg.length)seg.push([g.a[0],g.a[1]]);seg.push([g.b[0],g.b[1]])}flush()}
+    const c=colOf?colOf(g):null;if(g.m!==cur||c!==cc){flush();cur=g.m;cc=c}if(!seg.length)seg.push([g.a[0],g.a[1]]);seg.push([g.b[0],g.b[1]])}flush()}
+const swatchC=c=>`<i style="display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;background:${c}"></i>`;
 const swatch=m=>`<i style="display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;background:${(MODES[m]||MODES.other)[1]}"></i>`;
 const fmtD=v=>Math.round(v).toLocaleString()+' '+U();
 function econ(t){const d=distOf(t).drive;const fuel=t.exp.filter(e=>e.cat==='Fuel');const cost=fuel.reduce((a,e)=>a+hv(e,t),0);const qty=fuel.reduce((a,e)=>a+(+e.qty||0),0);
@@ -609,8 +613,8 @@ function summary(t){const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const by={};t.exp
     const sd=st.filter(x=>x.s.slice(0,10)===d),dlS=loose.filter(e=>e.day===d).reduce((a,e)=>a+hv(e,t),0);let addedL=false;
     for(const s of sd){
       if(prev){const a0=prev.te||ms(prev.e)-6e4,a1=s.ts||ms(s.s)+6e4;let i0=t.path.findIndex(q=>q[2]>=a0);if(i0<0)i0=t.path.length;const pts=t.path.slice(Math.max(0,i0-1)).filter((q,i)=>i===0&&i0>0||q[2]>=a0&&q[2]<=a1).filter(q=>q[2]<=a1);const g={};for(const l of legs(t,pts))if(!l.jump)g[l.m]=(g[l.m]||0)+l.d/KU();legD=Object.values(g).reduce((a,v)=>a+v,0);legDr=g.car||0;cumD+=legD;cumDr+=legDr;
-        const txt=Object.entries(g).filter(([,v])=>v>=0.1).map(([m,v])=>swatch(m)+(MODES[m]||MODES.other)[0]+' '+fmtD(v)).join(' · ');const tm=Math.round(((s.ts||ms(s.s))-(prev.te||ms(prev.e)))/6e4);legT=tm;
-        if(txt||tm>0)tl+=`<div class="note" style="padding:4px 0 4px 38px;border-left:2px dashed var(--line);margin-left:13px">${txt||'Travel'}${tm>0?' · '+dur(tm):''}</div>`}
+        const lc=LEGC[Math.max(0,st.indexOf(prev))%LEGC.length];const txt=Object.entries(g).filter(([,v])=>v>=0.1).map(([m,v])=>swatchC(lc)+(MODES[m]||MODES.other)[0]+' '+fmtD(v)).join(' · ');const tm=Math.round(((s.ts||ms(s.s))-(prev.te||ms(prev.e)))/6e4);legT=tm;
+        if(txt||tm>0)tl+=`<div class="note" style="padding:4px 0 4px 38px;border-left:4px solid ${lc};margin-left:12px">${txt||'Travel'}${tm>0?' · '+dur(tm):''}</div>`}
       tl+=`<div class="pl" data-act="focusPl" data-id="${s.id}" style="cursor:pointer"><div class="num${s.manual?' m':''}">${nums[s.id]}</div><div><div style="font-weight:600;overflow-wrap:anywhere">${esc(s.name||'Unnamed place')}</div><div class="note">${hm(s.s)}${mins(s.s,s.e)?'–'+hm(s.e)+' · '+dur(mins(s.s,s.e)):''}</div></div><div style="white-space:nowrap;font-weight:600">${t.exp.some(e=>e.stop===s.id)?money(t.exp.filter(e=>e.stop===s.id).reduce((a,e)=>a+hv(e,t),0),t):''}</div></div>`;
       if(!first)first=s;cumS+=spAt(s);if(s===sd[sd.length-1]){cumS+=dlS;addedL=true}tl+=det(s);
       tl+=t.exp.filter(e=>e.stop===s.id).map(expLine).join('');prev=s}
@@ -629,7 +633,7 @@ function summary(t){const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const by={};t.exp
 let smap=null;
 function tripMap(t){const el=document.getElementById('smap');if(!el)return;if(smap){smap.remove();smap=null}
   smap=L.map(el,{zoomControl:true,attributionControl:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(smap);
-  const nums=numbering(t);const b=t.path.length===1?[[t.path[0][0],t.path[0][1]]]:[];drawPath(smap,t,t.path,b);
+  const nums=numbering(t);const b=t.path.length===1?[[t.path[0][0],t.path[0][1]]]:[];const ls=legStops(t);drawPath(smap,t,t.path,b,ls.length>1?g=>{const k=legIdx(ls,(g.a[2]+g.b[2])/2);return LEGC[k%LEGC.length]+'|'+(k%2?4:8)}:null);
   smap._pins={};
   t.stops.filter(s=>nums[s.id]).forEach(s=>{b.push([s.lat,s.lng]);const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:`<div class="pin${s.manual?' m':''}">${nums[s.id]}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(smap);m.bindTooltip(esc(s.name||'Unnamed place')+' · '+hm(s.s));smap._pins[s.id]=m});
   if(b.length)smap.fitBounds(b,{padding:[28,28],maxZoom:15});else smap.setView([20,0],2)}
