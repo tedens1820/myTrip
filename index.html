@@ -396,6 +396,10 @@ const withF=v=>`<label for="f_with">Who’s coming with you? <span class="note">
 const parseWith=v=>[...new Set(String(v||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))];
 function splitHTML(t,tot){const n=t.people||1;if(n<2||!tot)return'';const who=['You',...(t.with||[])].slice(0,n);while(who.length<n)who.push('Person '+(who.length+1));
   return`<div class="split"><div class="exp" style="border:0"><span><b>Split between ${n} people</b></span><b>${money(tot/n,t)} each</b></div><div class="note">${who.map(esc).join(' · ')}</div></div>`}
+function backupDlg(){openDlg(`<h2>Back up my trips</h2><p class="note">A backup is one file with all your trips and expenses. Keep it somewhere safe; use <b>Restore backup</b> to load it on this or another phone. Receipt photos aren’t included.</p>
+  <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:12px"><button type="button" class="pri" data-act="bkSave">📱 Save to this phone</button><button type="button" data-act="bkMail">✉️ Send by email or another app</button></div>
+  <p class="note" style="margin-top:10px">The backup file isn’t password-protected, so only send it to yourself.</p>
+  <div class="acts"><button value="cancel" formnovalidate>Close</button></div>`)}
 function paidAvg(){let c=0,q=0,n=0;for(const t of S.trips)for(const e of t.exp)if(e.cat==='Fuel'&&+e.qty>0){c+=hv(e,t);q+= +e.qty;n++}return{v:q?c/q:0,n}}
 const EST=()=>({people:S.lastPeople||1,food:35,hotel:120,...(S.est||{})});
 const RC={};async function route(a,b){const k=[a.lat,a.lng,b.lat,b.lng].join();if(RC[k])return RC[k];return RC[k]=await route0(a,b)}
@@ -768,7 +772,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     delExp:()=>{const id=form.dataset.exp;delRc(id);t.exp=t.exp.filter(x=>x.id!==id);dlg.close();save();render()},
     csv:()=>download(t.name.replace(/\W+/g,'-')+'-expenses.csv',csv(),'text/csv'),
     copycsv:()=>navigator.clipboard.writeText(csv()).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
-    backup:()=>download('mytrip-backup-'+todayStr()+'.json',JSON.stringify(S),'application/json'),
+    backup:backupDlg,
+    bkSave:async()=>{const n='mytrip-backup-'+todayStr()+'.json',txt=JSON.stringify(S);
+      if(isNative()){try{const P=window.Capacitor.Plugins;await P.Filesystem.writeFile({path:'myTrip/'+n,data:txt,directory:'DOCUMENTS',encoding:'utf8',recursive:true});dlg.close();toast('Saved to Documents › myTrip › '+n)}catch(e){download(n,txt,'application/json')}return}
+      download(n,txt,'application/json');dlg.close();toast('Saved to your Downloads folder')},
+    bkMail:async()=>{const n='mytrip-backup-'+todayStr()+'.json',txt=JSON.stringify(S);
+      if(isNative()){try{await nativeShare(n,txt)}catch(e){}return}
+      try{const f=new File([txt],n,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'myTrip backup',text:'My myTrip backup from '+todayStr()+'. Open myTrip › My trips › Restore backup to load it.'});return}}catch(e){if(e&&e.name==='AbortError')return}
+      download(n,txt,'application/json');toast('Saved the file. Attach it to an email from your Downloads folder.')},
     copyBackup:()=>navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
     restore:()=>$('#fileBK').click(),
     clearPath:()=>ask('Clear the route line?','The route line for this trip will be removed. Places and expenses stay.','Clear route',()=>{t.path=[];save();render()}),
