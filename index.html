@@ -391,13 +391,14 @@ async function wxMap(){const el=$('#wxmap');if(!el)return;if(wmap){wmap.remove()
 async function geocode(q){const r=await osm('search?limit=1&addressdetails=1&q='+encodeURIComponent(q));if(!r.length)return null;const x=r[0],a=x.address||{};
   const nm=a.city||a.town||a.village||a.hamlet||x.name||x.display_name.split(',')[0];return{q,lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),label:nm+(a.state&&nm!==a.state?', '+a.state:a.country&&nm!==a.country?', '+a.country:'')}}
 /* trip estimate from home to a place */
+function paidAvg(){let c=0,q=0,n=0;for(const t of S.trips)for(const e of t.exp)if(e.cat==='Fuel'&&+e.qty>0){c+=hv(e,t);q+= +e.qty;n++}return{v:q?c/q:0,n}}
 const EST=()=>({people:S.lastPeople||1,food:35,hotel:120,...(S.est||{})});
 async function route(a,b){try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`);const j=await r.json();
   if(j.code==='Ok'&&j.routes[0])return{km:j.routes[0].distance/1000,min:j.routes[0].duration/60,exact:true}}catch(e){}
   const k=km([a.lat,a.lng],[b.lat,b.lng])*1.25;return{km:k,min:k/80*60,exact:false}}
 async function estHTML(dest){if(!S.home)return'<p class="note">Set your home area at the top of the home screen to see the trip cost from there.</p>';
   const [r,w]=await Promise.all([route(S.home,dest),getWx(dest.lat,dest.lng).catch(()=>null)]);const E=EST(),cur={cur:S.lastCur||'USD'};
-  const one=r.km/KU(),both=one*2,mpg=+V().rated||(U()==='mi'?25:10.6),price=+V().price||(U()==='mi'?3.2:0.85),long=r.min>240,nights=long?1:0,days=long?2:1,rooms=Math.ceil(E.people/2);
+  const pa=paidAvg(),one=r.km/KU(),both=one*2,mpg=+V().rated||(U()==='mi'?25:10.6),price=+V().price||pa.v||(U()==='mi'?3.2:0.85),psrc=+V().price?'your setting':pa.v?'your average from '+pa.n+' fill-up'+(pa.n>1?'s':''):'typical price, set yours below',long=r.min>240,nights=long?1:0,days=long?2:1,rooms=Math.ceil(E.people/2);
   const gas=both/mpg*price,food=E.people*E.food*days,stay=nights*rooms*E.hotel,tot=gas+food+stay;const arr=new Date(Date.now()+r.min*6e4);
   const row=(a,b,c)=>`<div class="exp"><span>${a}${c?' <span class="note">'+c+'</span>':''}</span><b>${b}</b></div>`;
   return`<h3 style="margin-top:14px">Trip from ${esc(S.home.label)}</h3>
@@ -406,7 +407,7 @@ async function estHTML(dest){if(!S.home)return'<p class="note">Set your home are
   ${w?row('Weather there',wxc(w.daily.weather_code[0])[0]+' '+deg(w.daily.temperature_2m_max[0])+' / '+deg(w.daily.temperature_2m_min[0])):''}
   ${w?row('Sunrise · sunset',[w.daily.sunrise[0],w.daily.sunset[0]].map(x=>new Date(x).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})).join(' · ')):''}
   <h3 style="margin-top:14px">Estimated cost <span class="note">round trip, ${E.people} ${E.people>1?'people':'person'}</span></h3>
-  ${row('Gas',money(gas,cur),fmtD(both)+' at '+mpg+' '+(U()==='mi'?'mpg':'km/L'))}${row('Food',money(food,cur),days+' day'+(days>1?'s':''))}${row('Stay',money(stay,cur),nights?nights+' night':'day trip')}
+  ${row('Gas',money(gas,cur),fmtD(both)+' at '+mpg+' '+(U()==='mi'?'mpg':'km/L'))}${row('Gas price',money(price,cur)+' / '+(U()==='mi'?'gal':'liter'),psrc)}${row('Food',money(food,cur),days+' day'+(days>1?'s':''))}${row('Stay',money(stay,cur),nights?nights+' night':'day trip')}
   <div class="exp" style="font-size:17px"><span><b>Total</b></span><b>${money(tot,cur)}</b></div>
   <button type="button" class="ghost" data-act="estEdit" style="padding-left:0">Change my numbers</button>`}
 let CURX=null;
