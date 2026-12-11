@@ -887,6 +887,17 @@ function codeDlg(code,lead){const txt=`myTrip recovery code\n\nUsername: ${CK.us
   $('#cSave').onclick=()=>download('mytrip-recovery-code.txt',txt,'text/plain');
   $('#cOk').onchange=e=>{$('#cDone').disabled=!e.target.checked};dlg.oncancel=e=>{if($('#cDone')&&$('#cDone').disabled)e.preventDefault()}}
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(CK&&!liveTrip()&&hidAt&&Date.now()-hidAt>5*60e3)location.reload()});
+/* back button / back swipe: close sheet, leave trip, or ask before exiting */
+let exitAsk=false;
+function handleBack(){if(document.getElementById('lock'))return;if(dlg.open){exitAsk=false;dlg.close();return}
+  if(trip()){S.cur=null;dayF='all';openStop=null;tab='stops';save();render();scrollTo(0,0);return}
+  exitAsk=true;openDlg(`<h2>Exit myTrip?</h2><p class="note">${liveTrip()?'Your trip keeps its stops and expenses. Open myTrip again to keep recording.':'Your trips are saved on this phone.'}</p><div class="acts"><button value="cancel" formnovalidate>Stay</button><button class="pri" value="ok">Exit</button></div>`,()=>{exitAsk=false;
+    const A=window.Capacitor?.Plugins?.App;if(isNative()&&A)A.exitApp();else{leaving=true;history.go(-2)}})}
+let leaving=false;
+function backSetup(){const A=window.Capacitor?.Plugins?.App;
+  if(isNative()&&A&&A.addListener){A.addListener('backButton',()=>handleBack());return}
+  try{history.pushState({mt:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({mt:1},'');handleBack()})}catch(e){}}
+backSetup();
 function start(){const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
