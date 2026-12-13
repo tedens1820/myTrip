@@ -16,13 +16,15 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px
 <body>
 <main>
 <h1>myTrip privacy policy</h1>
-<p class="mut">Effective 5 December 2026</p>
+<p class="mut">Effective 13 December 2026</p>
 
-<p><b>In short:</b> myTrip keeps your trips on your own phone. There are no accounts, no ads and no analytics, and we never sell or share your data.</p>
+<p><b>In short:</b> your myTrip account lets you use the same trips on your phone, tablet and computer. Your trips are stored on your devices and in your private account storage on Google Firebase. There are no ads and no analytics, and we never sell or share your data.</p>
 
 <h2>What myTrip stores, and where</h2>
-<p>Everything you record (trips, places you stopped, the route, expenses, receipt photos, vehicle details and settings) is saved only in the app's storage on your device. It is not uploaded to us or to any server we run. If you create an account (display name, email and password; the account exists only on your device and the email is never sent anywhere), your trips and receipt photos are encrypted on the device with a key that only your password or your recovery code can unlock. Your username, password and recovery code never leave your device.</p>
-<p>Uninstalling the app or clearing its data deletes this information. Backups are files you choose to create and keep yourself.</p>
+<p><b>Your account.</b> When you sign up, your email address and password are handled by Google Firebase Authentication so you can sign in on any device. We never see your password. Firebase may email you, for example a password reset link you ask for.</p>
+<p><b>Your trips.</b> Trips (places you stopped, the route, expenses, budgets, people and notes), packing lists, vehicle details and app settings are saved on your device and copied to your private account storage in Google Cloud Firestore, so they appear on every device you sign in to. Security rules allow only your signed-in account to read or write this data. It is sent over encrypted connections (HTTPS) and stored encrypted by Google. On each device, myTrip also keeps an encrypted local copy that only your password can unlock.</p>
+<p><b>Kept only on your device:</b> receipt photos and your emergency profile. They are not uploaded.</p>
+<p>We use this data only to run the app for you. We don't use it for advertising, and we don't sell or share it. Backups are files you choose to create and keep yourself.</p>
 
 <h2>Permissions</h2>
 <ul>
@@ -35,6 +37,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px
 <p>To work, myTrip loads some content from other services. They receive the technical details any web request carries (such as your IP address) and only the information listed here:</p>
 <table>
 <tr><th>Service</th><th>Why</th><th>What it receives</th></tr>
+<tr><td>Google Firebase (Authentication and Cloud Firestore)</td><td>Your account and syncing your trips between devices</td><td>Your email and password (for sign-in), and the trip data described above</td></tr>
 <tr><td>GitHub Pages</td><td>Hosts the app's files</td><td>Standard web request details</td></tr>
 <tr><td>OpenStreetMap</td><td>Map images, place names and place search</td><td>The map area shown; the coordinates of a stop when looking up its name; your search text, including a zip code or city you type for places to visit</td></tr>
 <tr><td>Wikipedia</td><td>Places to visit on the home screen, with photos</td><td>The approximate center of the area you searched (rounded to about 10 meters)</td></tr>
@@ -55,7 +58,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px
 <p>myTrip is not directed to children under 13 and does not knowingly collect information from them.</p>
 
 <h2>Your choices</h2>
-<p>You can edit or delete any trip, place or expense in the app at any time, create or delete your account, and delete all data by uninstalling the app.</p>
+<p>You can edit or delete any trip, place or expense in the app at any time, and delete your account. Deleting your account in the app (⚙ Settings › Delete account) erases it and all synced trips from our cloud storage straight away, and from that device. See <a href="delete-account.html">how to delete your account</a>.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, the new version will be posted on this page with a new effective date.</p>

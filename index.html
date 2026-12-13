@@ -190,7 +190,7 @@ details.more{margin-top:16px;border:1px solid var(--line);border-radius:14px;pad
 {
 // Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
 if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
-const KEY='myTrip.v1';const APP_VER='2026.12.13.18';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.19';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -236,6 +236,7 @@ async function unwrapRaw(secret,w){return new Uint8Array(await crypto.subtle.dec
 const importRaw=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
 async function login(user,pw){const raw=await unwrapRaw(pwSecret(user,pw),ENC.w.p);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null}
 async function recoverLogin(code){const raw=await unwrapRaw(rcSecret(code),ENC.w.r);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null}
+async function login0check(pw){try{await unwrapRaw(pwSecret(CK.user,pw),CK.w.p);return true}catch(e){return false}}
 async function setPassword(pw){CK.w={...CK.w,p:await wrapRaw(pwSecret(CK.user,pw),CK.raw)};await encSave()}
 async function resetCode(){const c=newCode();CK.w={...CK.w,r:await wrapRaw(rcSecret(c),CK.raw)};await encSave();return c}
 async function reKey(make){const ids=S.trips.flatMap(t=>t.exp.filter(e=>e.rc).map(e=>e.id));const blobs={};for(const id of ids){try{blobs[id]=await getRc(id)}catch(e){}}
@@ -244,6 +245,75 @@ async function createLogin(user,pw,dn){if(dn)S.dname=dn;const code=newCode();awa
   CK={key:await importRaw(raw),raw,user:String(user).trim(),w:{p:await wrapRaw(pwSecret(user,pw),raw),r:await wrapRaw(rcSecret(code),raw)}};await encSave()});return code}
 async function setPin(pin){await reKey(()=>setPin0(pin))}
 async function setPin0(pin){if(!pin){CK=null;save();return}const salt=crypto.getRandomValues(new Uint8Array(16));CK={key:await deriveKey(pin,salt),salt:b64(salt)};await encSave()}
+/* Cloud account (Firebase Auth + Firestore over REST): one sign-in on every device, trips sync. Local copy stays encrypted on the device. */
+const FB={key:'AIzaSyAUUStw14vjE81lPQ0HL5rUAfSS5FXjXP4',proj:'mytrip-f798f'};
+const FS='https://firestore.googleapis.com/v1/projects/'+FB.proj+'/databases/(default)/documents/';
+let CT=null,SYNCING=null,SYNCAGAIN=false,SYNCT=null,LASTSYNC=0,SYNCERR='';
+const NOSYNC=new Set(['trips','cur','near','profile','sync','cloud','noAcct','lastMode','lastPurp','lastCur','lastPeople']);
+const cloudOn=()=>!!(S.cloud&&S.cloud.uid);
+async function fbAuth(op,body){let r;try{r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+op+'?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){throw new Error('OFFLINE')}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(((j.error||{}).message||'ERROR').split(' ')[0]);return j}
+function fbKeep(j,email){CT={id:j.idToken,exp:Date.now()+((+j.expiresIn||3600)-120)*1000};S.cloud={uid:j.localId,email:String(email||j.email||'').toLowerCase(),rt:j.refreshToken}}
+async function fbSignIn(email,pw){const j=await fbAuth('signInWithPassword',{email,password:pw,returnSecureToken:true});fbKeep(j,email);return j}
+async function fbSignUp(email,pw){const j=await fbAuth('signUp',{email,password:pw,returnSecureToken:true});fbKeep(j,email);return j}
+async function fbTok(){if(CT&&Date.now()<CT.exp)return CT.id;if(!S.cloud||!S.cloud.rt)throw new Error('NO_LOGIN');let r;
+  try{r=await fetch('https://securetoken.googleapis.com/v1/token?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(S.cloud.rt)})}catch(e){throw new Error('OFFLINE')}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(((j.error||{}).message||'TOKEN').split(' ')[0]);
+  CT={id:j.id_token,exp:Date.now()+((+j.expires_in||3600)-120)*1000};if(j.refresh_token)S.cloud.rt=j.refresh_token;return CT.id}
+async function fs(method,path,body){const tok=await fbTok();let r;try{r=await fetch(FS+path,{method,headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})}catch(e){throw new Error('OFFLINE')}
+  if(r.status===404)return null;const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error||{}).status||('HTTP'+r.status));return j}
+async function gz(s){if(!window.CompressionStream)return'j'+s;const b=await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const u=new Uint8Array(b);let o='';for(let i=0;i<u.length;i+=32768)o+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return'z'+btoa(o)}
+async function ungz(s){if(s[0]==='j')return s.slice(1);const u=ub64(s.slice(1));return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+function hashS(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(h2>>>0).toString(36)+(h1>>>0).toString(36)}
+const profOf=()=>{const o={};for(const k in S)if(!NOSYNC.has(k))o[k]=S[k];return JSON.stringify(o)};
+const CH=800000,uPath=()=>'users/'+S.cloud.uid;
+async function cPutTrip(t,u){const z=await gz(JSON.stringify(t)),n=Math.ceil(z.length/CH)||1;
+  for(let k=1;k<n;k++)await fs('PATCH',uPath()+'/trips/'+t.id+'/c/'+k,{fields:{d:{stringValue:z.slice(k*CH,(k+1)*CH)}}});
+  await fs('PATCH',uPath()+'/trips/'+t.id,{fields:{u:{integerValue:String(u)},n:{integerValue:String(n)},d:{stringValue:z.slice(0,CH)}}})}
+async function cGetTrip(id){const d=await fs('GET',uPath()+'/trips/'+id);if(!d)return null;const f=d.fields||{};let z=f.d.stringValue;const n=+f.n.integerValue||1;
+  for(let k=1;k<n;k++){const c=await fs('GET',uPath()+'/trips/'+id+'/c/'+k);z+=c.fields.d.stringValue}return JSON.parse(await ungz(z))}
+async function cDelTrip(id){const d=await fs('GET',uPath()+'/trips/'+id+'?mask.fieldPaths=n');const n=d?(+d.fields?.n?.integerValue||1):1;
+  for(let k=1;k<n;k++)await fs('DELETE',uPath()+'/trips/'+id+'/c/'+k);await fs('DELETE',uPath()+'/trips/'+id)}
+function syncSoon(ms){if(!cloudOn()||ENC||SYNCT)return;SYNCT=setTimeout(()=>{SYNCT=null;syncNow().catch(()=>{})},ms??(liveTrip()?60000:10000))}
+async function syncNow(){if(!cloudOn()||ENC)return;if(SYNCING){SYNCAGAIN=true;return SYNCING}
+  SYNCING=(async()=>{try{const g=await sync0();SYNCERR='';return g}catch(e){SYNCERR=e.message||'ERROR';throw e}finally{SYNCING=null;if(SYNCAGAIN){SYNCAGAIN=false;syncSoon(2000)}}})();return SYNCING}
+async function sync0(){const sy=S.sync=S.sync||{h:{},u:{}};const doc=await fs('GET',uPath());const f=(doc&&doc.fields)||{};
+  const m=f.m?JSON.parse(f.m.stringValue):{};let mChg=!doc,got=0;const H={},byId={};
+  for(const t of S.trips){byId[t.id]=t;H[t.id]=hashS(JSON.stringify(t))}
+  const live=liveTrip(),now=Date.now();
+  for(const id of Object.keys(m)){const t=byId[id],dirty=t&&H[id]!==sy.h[id],newer=m[id]>(sy.u[id]||0);
+    if(!t){if(id in sy.h){await cDelTrip(id);delete m[id];delete sy.h[id];delete sy.u[id];mChg=true}
+      else{const nt=await cGetTrip(id);if(nt){S.trips.push(nt);sy.h[id]=H[id]=hashS(JSON.stringify(nt));sy.u[id]=m[id];got++}else{delete m[id];mChg=true}}}
+    else if(newer&&!dirty){const nt=await cGetTrip(id);if(nt){const i=S.trips.indexOf(t);S.trips[i]=nt;sy.h[id]=H[id]=hashS(JSON.stringify(nt));sy.u[id]=m[id];got++}}}
+  for(const t of [...S.trips]){const id=t.id,dirty=!(id in sy.h)||H[id]!==sy.h[id];
+    if(!dirty){if(!(id in m)&&t!==live){S.trips=S.trips.filter(x=>x!==t);delete sy.h[id];delete sy.u[id];got++}continue}
+    if(t===live&&id in m&&now-(sy.u[id]||0)<300000&&!SYNCFORCE)continue;
+    await cPutTrip(t,now);sy.h[id]=H[id];sy.u[id]=now;m[id]=now;mChg=true}
+  const P=profOf(),ph=hashS(P),pu=f.pu?+f.pu.integerValue:0;let pz=f.p?f.p.stringValue:null;
+  if(pz&&pu>(sy.pu||0)&&(ph===sy.ph||!sy.ph)){const o=JSON.parse(await ungz(pz));if(sy.ph)for(const k of Object.keys(S))if(!NOSYNC.has(k))delete S[k];for(const k in o)if(!NOSYNC.has(k))S[k]=o[k];sy.ph=hashS(profOf());sy.pu=pu;got++}
+  else if(ph!==sy.ph){pz=await gz(P);sy.ph=ph;sy.pu=now;mChg=true}
+  if(mChg)await fs('PATCH',uPath(),{fields:{m:{stringValue:JSON.stringify(m)},p:{stringValue:pz||await gz(P)},pu:{integerValue:String(sy.pu||now)},e:{stringValue:S.cloud.email}}});
+  LASTSYNC=Date.now();save(true);if(got){const c=S.cur;if(c&&!S.trips.some(t=>t.id===c))S.cur=null;render()}return got}
+let SYNCFORCE=false;
+async function syncForce(){SYNCFORCE=true;try{return await syncNow()}finally{SYNCFORCE=false}}
+const cloudMsg=c=>({OFFLINE:'You’re offline. Connect to the internet and try again.',INVALID_LOGIN_CREDENTIALS:'Wrong email or password. Try again.',INVALID_PASSWORD:'Wrong email or password. Try again.',EMAIL_NOT_FOUND:'Wrong email or password. Try again.',EMAIL_EXISTS:'That email already has a myTrip account. Tap Sign in instead.',WEAK_PASSWORD:'Use at least 6 characters for the password.',TOO_MANY_ATTEMPTS_TRY_LATER:'Too many tries. Wait a few minutes and try again.',INVALID_EMAIL:'Enter a valid email address.',USER_DISABLED:'This account has been turned off.'}[c]||'Something went wrong ('+c+'). Try again.');
+/* After a local sign-in: link this device to the cloud account with the same email and password (creates it the first time). */
+async function cloudLink(email,pw){email=normU(email);if(!okEmail(email))return;
+  try{await fbSignIn(email,pw)}catch(e){if(e.message==='OFFLINE'||e.message==='TOO_MANY_ATTEMPTS_TRY_LATER')return;
+    try{await fbSignUp(email,pw);toast('☁️ Your account now syncs. Sign in with '+email+' on any device.',5000)}
+    catch(e2){if(e2.message==='EMAIL_EXISTS')return linkAsk(email);return}}
+  save(true);syncForce().catch(()=>{})}
+function linkAsk(email){openDlg(MODAL+`<h2>Link this device</h2><p class="note">Your myTrip account <b>${esc(email)}</b> already exists on another device with a different password. Type that password to sync this device too. This device will then use it as well.</p>
+  ${F('lp','Password from your other device','','password','autocomplete="current-password" required')}<p class="note"><button type="button" class="ghost lnk" data-act="pwReset" data-em="${esc(email)}">Forgot it? Email me a reset link</button></p>
+  <div class="acts"><button value="cancel" formnovalidate>Later</button><button class="pri" value="ok">Link</button></div>`,fd=>{const pw=fd.get('lp');
+    fbSignIn(email,pw).then(async()=>{await setPassword(pw);save(true);await syncForce();toast('☁️ Linked. Your trips now sync.')},e=>{toast(cloudMsg(e.message));setTimeout(()=>linkAsk(email),300)})})}
+async function cloudWipe(){const d=await fs('GET',uPath());const ids=Object.keys(d&&d.fields&&d.fields.m?JSON.parse(d.fields.m.stringValue):{});
+  for(const id of ids)await cDelTrip(id);await fs('DELETE',uPath());await fbAuth('delete',{idToken:await fbTok()})}
+const syncLine=()=>!cloudOn()?'':SYNCERR?(SYNCERR==='OFFLINE'?'Offline. Will sync when you’re back online':'Sync problem. Tap to try again'):LASTSYNC?'Synced '+agoTxt(LASTSYNC):'Syncing…';
+const agoTxt=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
+const pubS=()=>{const o={...S};delete o.cloud;delete o.sync;return o};
 let tab='stops',dayF='all',openStop=null,picking=null;
 const trip=()=>S.trips.find(t=>t.id===S.cur);
 const U=()=>S.units||'mi';const V=()=>S.veh||{};
@@ -282,7 +352,7 @@ function econHTML(t){const o=econ(t);if(!o.d)return'';const r=[];
   if(o.perDist)r.push(['Trip cost per '+U(),money(o.perDist,t)]);
   if(!o.rated&&!o.actual)r.push(['Fuel economy','<span class="note">Add your vehicle under Edit, or gallons on fuel expenses</span>']);
   return r.map(([a,b])=>`<div class="exp"><span>${a}</span><span>${b}</span></div>`).join('')}
-function save(){try{if(ENC)return;if(CK){encSave().catch(()=>toast('Could not save. Use myTrip › Download backup.'));return}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser (storage full?). Use Settings > Download backup.')}}
+function save(quiet){if(!quiet&&!ENC)syncSoon();try{if(ENC)return;if(CK){encSave().catch(()=>toast('Could not save. Use myTrip › Download backup.'));return}localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save in this browser (storage full?). Use Settings > Download backup.')}}
 function toast(m,ms){const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),ms||3800)}
 function money(v,t){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:(t||trip()||{}).cur||'USD',maximumFractionDigits:2}).format(v)}catch(e){return (+v).toFixed(2)}}
 const hm=w=>w?w.slice(11,16):'';
@@ -544,8 +614,8 @@ async function checkUpdate(manual){try{const r=await fetch('version.json?t='+Dat
     <div class="acts"><button type="button" data-act="updLater" data-v="${esc(j.v)}">Cancel</button><button type="button" class="pri" data-act="updNow" data-v="${esc(j.v)}">Click to update now</button></div>`)}
   else if(manual)toast('You have the latest version ('+APP_VER+')')}catch(e){if(manual)toast('Couldn’t check for updates. Check your connection.')}}
 async function doUpdate(v){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v||Date.now()))}
-function signOutAsk(){ask('Sign out?',(liveTrip()?'Your trip that is recording will pause until you sign back in. ':'')+'Your trips stay safely on this phone. To get back in you’ll need your email and password, or your recovery code.','Sign out',()=>location.reload())}
-function deleteAcct(){openDlg(`<h2>Delete your account?</h2><p>This erases <b>everything</b> on this phone: your account, all trips, expenses, receipt photos and emergency info. Afterwards you can sign up again with the same email.</p>
+function signOutAsk(){ask('Sign out?',(liveTrip()?'Your trip that is recording will pause until you sign back in. ':'')+(cloudOn()?'Your trips stay safely in your account. Sign back in with your email and password.':'Your trips stay safely on this phone. To get back in you’ll need your email and password, or your recovery code.'),'Sign out',()=>location.reload())}
+function deleteAcct(){openDlg(`<h2>Delete your account?</h2><p>This erases <b>everything</b>: your account, all trips, expenses, receipt photos and emergency info, on this device and in the cloud. Afterwards you can sign up again with the same email.</p>
   <p class="note">Thinking of coming back? Download a backup first, then use <b>Restore backup</b> after you sign up again.</p>
   <button type="button" data-act="backup" style="width:100%;margin-top:6px">⬇️ Download backup first</button>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button type="button" class="danger" data-act="delAcct2">Delete account</button></div>`)}
@@ -629,8 +699,8 @@ function leaveTrip(){S.cur=null;dayF='all';openStop=null;tab='stops';TRIPFROM=nu
 function settingsDlg(){SUB=null;setTimeout(()=>{dlg.dataset.pg='settings'},0);const acc=CK?.w,ini=(S.dname||'?').trim().charAt(0).toUpperCase();
   const it=(ic,t,sub,act,extra)=>`<button type="button" class="sitem${extra||''}" data-act="${act}"><span class="sic">${ic}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="chev">›</span></button>`;
   openDlg(PAGE+`<div class="shead"><h2>Settings</h2></div>
-  ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small></span></div>`:''}
-  <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔑','Change password','','pwChange')+it('🧾','New recovery code','For when you forget your password','codeNew')+it('🚪','Sign out','','signOut'):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
+  ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small>${cloudOn()?`<small class="synl">☁️ ${esc(syncLine())}</small>`:''}</span></div>`:''}
+  <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔑','Change password','','pwChange')+(cloudOn()?it('☁️','Sync now',esc(syncLine()),'syncGo'):it('🧾','New recovery code','For when you forget your password','codeNew')+it('☁️','Turn on sync','Use this account on all your devices','syncOn'))+it('🚪','Sign out','','signOut'):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
   ${isNative()?`<div class="sgrp"><div class="sgt">myTrip Pro</div>${it('⭐',isPro()?'Pro unlocked':'Get myTrip Pro',isPro()?'Thank you for your support!':'One-time '+esc(PRO_PRICE)+' · reports, combine trips, receipt scan and more','pro')}</div>`:''}<div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
   <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('🚗','People and car','People travelling and your car’s mpg','estEdit')+it('🎒','Packing lists',packs().length+' saved list'+(packs().length===1?'':'s'),'packLists')}</div>
   <div class="sgrp"><div class="sgt">Backup</div>${it('⬇️','Download backup','Save to phone or send by email','backup')+it('⬆️','Restore backup','Load trips from a backup file','restore')}</div>
@@ -739,7 +809,7 @@ function helpHTML(){return`<div style="padding-top:12px"><h3>Get your Google Map
 <details><summary>iPhone</summary><p>In the Google Maps app tap your profile picture › <b>Settings › Personal content</b>, then <b>Export Timeline data</b>. Save the file to Files and share it to this device.</p></details>
 <details><summary>Older Takeout files</summary><p>Monthly <i>Semantic Location History</i> files (like 2023_MAY.json) and <i>Records.json</i> also work. You can pick several files at once.</p></details>
 <p class="note">Only stops inside the trip's dates are kept. Newer exports don't include place names, so use <b>Look up place names</b> (it asks OpenStreetMap for the nearest named place) or type your own.</p>
-<p class="note">Your data lives only in this browser. Use Settings › Download backup now and then, and Restore backup to move it to another device.</p></div>`}
+<p class="note">${cloudOn()?'Your trips sync to your account on all your devices.':'Your data lives only in this browser. Use Settings › Download backup now and then, and Restore backup to move it to another device.'}</p></div>`}
 
 /* ---------- dialogs ---------- */
 const dlg=$('#dlg'),form=$('#dlgForm');let onOK=null;
@@ -1057,14 +1127,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     csv:()=>download(t.name.replace(/\W+/g,'-')+'-expenses.csv',csv(),'text/csv'),
     copycsv:()=>navigator.clipboard.writeText(csv()).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
     backup:backupDlg,
-    bkSave:async()=>{const n='mytrip-backup-'+todayStr()+'.json',txt=JSON.stringify(S);
+    bkSave:async()=>{const n='mytrip-backup-'+todayStr()+'.json',txt=JSON.stringify(pubS());
       if(isNative()){try{const P=window.Capacitor.Plugins;await P.Filesystem.writeFile({path:'myTrip/'+n,data:txt,directory:'DOCUMENTS',encoding:'utf8',recursive:true});dlg.close();toast('Saved to Documents › myTrip › '+n)}catch(e){download(n,txt,'application/json')}return}
       download(n,txt,'application/json');dlg.close();toast('Saved to your Downloads folder')},
-    bkMail:async()=>{const n='mytrip-backup-'+todayStr()+'.json',txt=JSON.stringify(S);
+    bkMail:async()=>{const n='mytrip-backup-'+todayStr()+'.json',txt=JSON.stringify(pubS());
       if(isNative()){try{await nativeShare(n,txt)}catch(e){}return}
       try{const f=new File([txt],n,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'myTrip backup',text:'My myTrip backup from '+todayStr()+'. Open myTrip › My trips › Restore backup to load it.'});return}}catch(e){if(e&&e.name==='AbortError')return}
       download(n,txt,'application/json');toast('Saved the file. Attach it to an email from your Downloads folder.')},
-    copyBackup:()=>navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
+    copyBackup:()=>navigator.clipboard.writeText(JSON.stringify(pubS())).then(()=>toast('Copied'),()=>toast('Copy was blocked')),
     restore:()=>$('#fileBK').click(),
     clearPath:()=>ask('Clear the route line?','The route line for this trip will be removed. Places and expenses stay.','Clear route',()=>{t.path=[];save();render()}),
     delTrip:()=>delTrip(t.id),delTripId:()=>delTrip(b.dataset.id),
@@ -1081,7 +1151,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
       S.near={q:'',lat:+c.latitude.toFixed(4),lng:+c.longitude.toFixed(4),label};save();$('#nearQ').value='';loadNear(true);loadWx()}catch(e){box.innerHTML='<p class="note">Couldn’t get your location. Allow location for myTrip, or type a city instead.</p>'}},
     seasOpen:()=>seasOpen(b.dataset.k,+b.dataset.i),nearOpen:()=>nearDlg(NEAR.list[+b.dataset.i]),
     estEdit:estDlg,dnEdit:dnDlg,homeEditS:()=>homeAreaDlg(),homeEditOld:()=>{dlg.close();if(trip()){S.cur=null;render()}S.home=null;save();loadWx();setTimeout(()=>{const q=$('#homeQ');if(q){q.scrollIntoView({block:'center'});q.focus()}},100)},signOut:signOutAsk,delAcct:deleteAcct,update:()=>checkUpdate(true),updNow:()=>doUpdate(b.dataset.v),updLater:()=>{sessionStorage.setItem('mtLater',b.dataset.v);dlg.close();toast('No problem. You can update any time from ⚙ Settings › Check for updates.',5000)},
-    delAcct2:()=>ask('Are you sure?','All your trips and your account will be permanently deleted from this phone. This can’t be undone.','Yes, delete everything',wipeAll),dnSave:()=>{const v=form.querySelector('[name=dname]').value.trim();if(!v)return toast('Enter a display name');S.dname=v;save();render();toast('Name saved: '+possess(v)+' Trips')},ice:iceView,iceEdit,
+    delAcct2:()=>ask('Are you sure?','Your account and all your trips will be permanently deleted'+(cloudOn()?' from every device and from the cloud':' from this phone')+'. This can’t be undone.','Yes, delete everything',async()=>{if(cloudOn()){toast('Deleting…');try{await cloudWipe()}catch(e){toast(e.message==='OFFLINE'?'Connect to the internet to delete your account.':'Could not delete your cloud account. Sign out and back in, then try again.',5000);return}}wipeAll()}),dnSave:()=>{const v=form.querySelector('[name=dname]').value.trim();if(!v)return toast('Enter a display name');S.dname=v;save();render();toast('Name saved: '+possess(v)+' Trips')},ice:iceView,iceEdit,
     estDays:()=>{EDAYS=+b.dataset.n;const c=CURX.coordinates[0];estHTML({lat:c.lat,lng:c.lon}).then(h=>{const el=$('#est');if(el)el.innerHTML=h})},
     addWith:()=>{const el=form.querySelector('[name=with]');const l=parseWith(el.value);if(!l.includes(b.dataset.n))l.push(b.dataset.n);el.value=l.join(', ');el.dispatchEvent(new Event('input',{bubbles:true}));b.remove()},
     homeEdit:()=>{S.home=null;save();loadWx();setTimeout(()=>$('#homeQ')&&$('#homeQ').focus(),50)},
@@ -1103,6 +1173,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     pinOff:()=>{const w=CK?.w;ask(w?'Delete your account?':'Turn off the passcode lock?',w?'Your trips stay on this phone, but anyone using it will be able to open myTrip and they will be stored unencrypted.':'Anyone using this phone will be able to open myTrip, and trips will be stored unencrypted.',w?'Delete account':'Turn off lock',()=>{if(w)S.noAcct=true;setPin('');toast(w?'Account deleted. Trips kept on this phone.':'Passcode lock is off')})},
     logout:signOutAsk,
     pwChange:pwDlg,
+    syncGo:()=>{toast('Syncing…');syncForce().then(()=>{toast('☁️ All synced');if(dlg.dataset.pg==='settings')settingsDlg()},e=>toast(cloudMsg(e.message)))},
+    syncOn:()=>{dlg.close();openDlg(MODAL+`<h2>Turn on sync</h2><p class="note">Type your password to link <b>${esc(CK.user)}</b> to the cloud. Then sign in with the same email on any device and your trips follow you.</p>${F('sp','Password','','password','autocomplete="current-password" required')}<div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Turn on</button></div>`,fd=>{const pw=fd.get('sp');login0check(pw).then(ok=>{if(!ok)return toast('That password isn’t right');cloudLink(CK.user,pw)})})},
+    pwReset:()=>fbAuth('sendOobCode',{requestType:'PASSWORD_RESET',email:b.dataset.em}).then(()=>toast('Reset link sent to '+b.dataset.em),e=>toast(cloudMsg(e.message))),
     codeNew:()=>ask('Make a new recovery code?','Your old recovery code will stop working.','Make new code',()=>resetCode().then(codeDlg,()=>toast('Could not make a new code'))),
     loginNew:loginSetupDlg,
     pinSet:pinDlg,
@@ -1144,12 +1217,23 @@ function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.cre
     const f=d.querySelector('form'),err=d.querySelector('.err');setTimeout(()=>d.querySelector('#lu').focus(),50);
     eyes(d);
     f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('.pri');b.textContent='Signing in…';b.disabled=true;
-      try{await login(d.querySelector('#lu').value,d.querySelector('#lp').value);d.remove();start()}
-      catch(x){err.textContent='Wrong '+(em?'email':'username')+' or password. Try again.';d.querySelector('#lp').value='';b.textContent='Sign in';b.disabled=false}});
+      const u=d.querySelector('#lu').value,pw=d.querySelector('#lp').value;
+      try{await login(u,pw);d.remove();start();cloudLink(u,pw);return}catch(x){}
+      if(okEmail(u)&&normU(u)===normU(ENC.user)){try{await fbSignIn(normU(u),pw);const cl=S.cloud;try{localStorage.setItem(KEY+'.old',localStorage.getItem(KEY))}catch(e){}
+        S={trips:[],cur:null,cloud:cl};ENC=null;await createLogin(cl.email,pw,'');d.remove();start();toast('Your password was changed on another device. Getting your trips…',5000);syncForce().catch(()=>{});return}
+        catch(x){if(x.message==='OFFLINE'||x.message==='TOO_MANY_ATTEMPTS_TRY_LATER'){err.textContent=cloudMsg(x.message);d.querySelector('#lp').value='';b.textContent='Sign in';b.disabled=false;return}}}
+      {err.textContent='Wrong '+(em?'email':'username')+' or password. Try again.';d.querySelector('#lp').value='';b.textContent='Sign in';b.disabled=false}});
     d.querySelector('#forgot').onclick=forgot;
-    d.querySelector('#other').onclick=()=>{err.innerHTML=`This phone already has a myTrip account. Accounts are saved on each device, so to use a different one here, this phone’s account and trips must be erased. To keep them, sign in first and use ⚙ Settings › Download backup. <button type="button" class="danger" id="oth2" style="margin-top:8px">Erase this phone’s account</button>`;
+    d.querySelector('#other').onclick=()=>{err.innerHTML=`To use a different account here, this device’s copy of myTrip must be erased first. Trips that have synced stay safe in their account; sign in to it again any time to get them back. <button type="button" class="danger" id="oth2" style="margin-top:8px">Erase this device’s copy</button>`;
       d.querySelector('#oth2').onclick=()=>{err.innerHTML='This can’t be undone. <button type="button" class="danger" id="oth3">Yes, erase and start over</button>';d.querySelector('#oth3').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}}};
-  const forgot=()=>{d.innerHTML=`<form class="lockf"><h1>Reset password</h1><p class="note">Type the recovery code you saved when you set up your login. It looks like ABCD-EFGH-JKLM-NPQR.</p>
+  const forgot=()=>{if(!okEmail(ENC.user))return forgotCode();d.innerHTML=`<form class="lockf"><h1>Reset password</h1><p class="note">We’ll email a reset link to <b>${esc(ENC.user)}</b>. Set a new password from that email, then come back and sign in with it. Your synced trips download again automatically.</p>
+  <p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Email me a reset link</button>
+  <button type="button" class="ghost" id="back" style="width:100%;margin-top:8px">Back to sign in</button><button type="button" class="ghost" id="usecode" style="width:100%;margin-top:4px">Use my recovery code instead</button></form>`;
+    const f=d.querySelector('form'),err=d.querySelector('.err');d.querySelector('#back').onclick=signIn;d.querySelector('#usecode').onclick=forgotCode;
+    f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('.pri');b.disabled=true;b.textContent='Sending…';
+      try{await fbAuth('sendOobCode',{requestType:'PASSWORD_RESET',email:ENC.user});err.style.color='';err.textContent='Sent. Check your inbox (and spam) for an email from myTrip, then sign in with your new password.';b.textContent='Send again';b.disabled=false}
+      catch(x){err.textContent=cloudMsg(x.message);b.textContent='Email me a reset link';b.disabled=false}})};
+  const forgotCode=()=>{d.innerHTML=`<form class="lockf"><h1>Reset password</h1><p class="note">Type the recovery code you saved when you set up your login. It looks like ABCD-EFGH-JKLM-NPQR.</p>
   <label for="rc">Recovery code</label><input id="rc" autocapitalize="characters" autocomplete="off" spellcheck="false" required style="text-transform:uppercase;letter-spacing:.08em">
   <label for="np1">New password</label><input id="np1" type="password" autocomplete="new-password" minlength="6" required>
   <label for="np2">Type it again</label><input id="np2" type="password" autocomplete="new-password" required>
@@ -1167,19 +1251,19 @@ function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.cre
       try{await setPassword(p1);const code=await resetCode();d.remove();start();codeDlg(code,'Password reset. You sign in with '+CK.user+'. Your old recovery code has been used, so here is a new one.')}
       catch(x){err.textContent='Could not save the new password.';b.textContent='Reset password';b.disabled=false}})};
   document.body.append(d);signIn()}
-const BRAND=(hi)=>`<div class="brand"><img src="icon-192.png" alt="" width="72" height="72"><h1>myTrip</h1><p class="tag">Every mile, every stop, every memory.</p>${hi?`<p class="hi">${hi}</p>`:`<p class="note">Record your route, log what you spend, and relive the whole journey on one map. Your trips stay private on your phone.</p>`}</div>`;
+const BRAND=(hi)=>`<div class="brand"><img src="icon-192.png" alt="" width="72" height="72"><h1>myTrip</h1><p class="tag">Every mile, every stop, every memory.</p>${hi?`<p class="hi">${hi}</p>`:`<p class="note">Record your route, log what you spend, and relive the whole journey on one map. One account on all your devices, and your trips stay private.</p>`}</div>`;
 
 /* Google Play review account: works on a fresh install, unlocks Pro and adds sample trips. */
 const REVIEW_USER='review@mytrip.app',REVIEW_HASH='5e732240e0ce327657fd3f70fb3e08d304992139e19b8644fdf5cbb97cb1e5d9';
 async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function demoTrips(){if(S.trips.length)return;const D=(n)=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};const d1=D(9),d2=D(8);
   S.home=S.home||{q:'',lat:32.7767,lng:-96.797,label:'Dallas, Texas'};
-  S.trips.push({id:uid(),name:'Austin weekend',start:d1,end:d2,cur:'USD',mode:'car',purpose:'personal',people:3,with:['Sam','Alex'],path:[],
+  S.trips.push({id:'demoaustin',name:'Austin weekend',start:d1,end:d2,cur:'USD',mode:'car',purpose:'personal',people:3,with:['Sam','Alex'],path:[],
     stops:[{id:uid(),lat:32.7767,lng:-96.797,name:'Home',s:d1+'T08:00',e:d1+'T08:05',manual:1},{id:uid(),lat:31.5493,lng:-97.1467,name:'Waco',s:d1+'T09:40',e:d1+'T10:20',manual:1},{id:uid(),lat:30.2747,lng:-97.7404,name:'Texas State Capitol',s:d1+'T12:10',e:d1+'T13:30',manual:1},{id:uid(),lat:30.264,lng:-97.771,name:'Barton Springs Pool',s:d2+'T10:00',e:d2+'T12:00',manual:1}],
     exp:[{id:uid(),cat:'Fuel',amt:48.6,day:d1},{id:uid(),cat:'Food',amt:72.4,day:d1},{id:uid(),cat:'Hotel',amt:164,day:d1},{id:uid(),cat:'Food',amt:58.9,day:d2}],
     pack:[{id:uid(),t:'Phone charger',done:true},{id:uid(),t:'Swimsuit',who:'Sam'},{id:uid(),t:'Sunglasses'}]})}
 function welcomeScreen(){const d=document.createElement('div');d.id='lock';document.body.append(d);
-  const home=()=>{d.innerHTML=`<div class="lockf">${BRAND()}<button class="pri big" id="goUp">Sign up</button><button class="big" id="goIn" style="margin-top:10px">Sign in</button><p class="note" style="text-align:center;margin-top:14px;font-size:13px">Your account is saved on this device only. On a new phone or browser? Sign up with the same email, then use ⚙ Settings › Restore backup to bring your trips over.</p>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</div>`;
+  const home=()=>{d.innerHTML=`<div class="lockf">${BRAND()}<button class="pri big" id="goUp">Sign up</button><button class="big" id="goIn" style="margin-top:10px">Sign in</button><p class="note" style="text-align:center;margin-top:14px;font-size:13px">One account for your phone, tablet and computer. Sign in with the same email anywhere and your trips sync.</p>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</div>`;
     d.querySelector('#goUp').onclick=up;d.querySelector('#goIn').onclick=inn};
   const show=f=>eyes(f);
   const up=()=>{d.innerHTML=`<form class="lockf" novalidate><div class="brand sm"><img src="icon-192.png" alt="" width="44" height="44"><h1>myTrip</h1></div><h2 class="lockh">Create your account</h2>
@@ -1194,15 +1278,24 @@ function welcomeScreen(){const d=document.createElement('div');d.id='lock';docum
       if(!dn)return err.textContent='Enter a display name, like Jon.';if(!okEmail(em))return err.textContent='Enter a valid email address, like you@example.com.';
       if(a.length<6)return err.textContent='Use at least 6 characters for the password.';if(a!==b2)return err.textContent='The two passwords don’t match.';
       const b=f.querySelector('.pri');b.textContent='Creating your account…';b.disabled=true;
-      try{const code=await createLogin(em.toLowerCase(),a,dn);d.remove();start();codeDlg(code,'Welcome, '+dn+'! Your account is ready.')}catch(x){err.textContent='This browser can’t create a secure account.';b.textContent='Sign up';b.disabled=false}})};
+      try{await fbSignUp(em.toLowerCase(),a)}catch(x){err.textContent=cloudMsg(x.message);b.textContent='Sign up';b.disabled=false;return}
+      try{await createLogin(em.toLowerCase(),a,dn);d.remove();start();toast('Welcome, '+dn+'! Sign in with '+em.toLowerCase()+' on any device and your trips follow you.',6000);syncForce().catch(()=>{})}catch(x){err.textContent='This browser can’t create a secure account.';b.textContent='Sign up';b.disabled=false}})};
   const inn=()=>{d.innerHTML=`<form class="lockf">${BRAND('Welcome back!')}<h2 class="lockh">Sign in</h2><label for="ie">Email</label><input id="ie" type="email" autocomplete="username" autocapitalize="none" required>
-    <label for="ip">Password</label><input id="ip" type="password" autocomplete="current-password" required><p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri big">Sign in</button>
+    <label for="ip">Password</label><input id="ip" type="password" autocomplete="current-password" required><p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri big">Sign in</button><button type="button" class="ghost lnk" id="fgt" style="width:100%;margin-top:8px">Forgot password?</button>
     <p class="note" style="text-align:center;margin-top:12px">New to myTrip? <button type="button" class="ghost lnk" id="toUp">Sign up</button></p></form>`;
     d.querySelector('#toUp').onclick=up;const f=d.querySelector('form');eyes(f);
     f.addEventListener('submit',async e=>{e.preventDefault();const em=d.querySelector('#ie').value.trim().toLowerCase(),pw=d.querySelector('#ip').value;
-      if(em===REVIEW_USER&&await sha256hex(pw)===REVIEW_HASH){try{await createLogin(em,pw,'Reviewer');localStorage.setItem(PRO_KEY,'1');demoTrips();save();d.remove();start();toast('Signed in as the Google Play reviewer. Pro is unlocked.',5000)}catch(x){d.querySelector('.err').textContent='Could not sign in.'}return}
-      d.querySelector('.err').innerHTML='There’s no account on this phone yet. Tap <b>Sign up</b> to create one. Moving from another phone? Sign up, then use <b>Restore backup</b> to bring your trips over.'})};
+      const er=d.querySelector('.err'),b=f.querySelector('.pri');
+      if(em===REVIEW_USER&&await sha256hex(pw)===REVIEW_HASH){try{await createLogin(em,pw,'Reviewer');localStorage.setItem(PRO_KEY,'1');demoTrips();save(true);d.remove();start();cloudLink(em,pw);toast('Signed in as the Google Play reviewer. Pro is unlocked.',5000)}catch(x){er.textContent='Could not sign in.'}return}
+      b.textContent='Signing in…';b.disabled=true;
+      try{await fbSignIn(em,pw)}catch(x){er.textContent=cloudMsg(x.message);b.textContent='Sign in';b.disabled=false;return}
+      try{await createLogin(em,pw,'');d.remove();start();toast('Signed in. Getting your trips…');syncForce().then(n=>toast(n?'☁️ Your trips are here.':'☁️ Signed in. You’re all synced.'),()=>{})}catch(x){er.textContent='This browser can’t create a secure account.';b.textContent='Sign in';b.disabled=false}});
+    d.querySelector('#fgt').onclick=async()=>{const em=d.querySelector('#ie').value.trim().toLowerCase(),er=d.querySelector('.err');if(!okEmail(em)){er.textContent='Type your email above first, then tap Forgot password.';return}
+      try{await fbAuth('sendOobCode',{requestType:'PASSWORD_RESET',email:em});er.style.color='';er.textContent='If '+em+' has a myTrip account, a reset link is on its way. Check your inbox and spam.'}catch(x){er.textContent=cloudMsg(x.message)}}};
   home()}
+let SYNCSTARTED=false;function syncStart(){if(SYNCSTARTED)return;SYNCSTARTED=true;if(cloudOn())setTimeout(()=>syncNow().catch(()=>{}),800);
+  setInterval(()=>{if(cloudOn()&&!ENC&&document.visibilityState==='visible')syncNow().catch(()=>{})},180000);
+  document.addEventListener('visibilitychange',()=>{if(!cloudOn()||ENC)return;if(document.visibilityState==='hidden')syncForce().catch(()=>{});else syncNow().catch(()=>{})})}
 function splash(next){const d=document.createElement('div');d.id='splash';d.innerHTML=BRAND();document.body.append(d);setTimeout(()=>{d.classList.add('out');next();setTimeout(()=>d.remove(),450)},1100)}
 function pinLockScreen(){const d=document.createElement('div');d.id='lock';d.innerHTML=`<form class="lockf"><h1>myTrip</h1><p class="note">Enter your passcode to open your trips.</p>
   <input type="password" inputmode="numeric" autocomplete="current-password" id="pin" aria-label="Passcode" placeholder="Passcode" required>
@@ -1217,23 +1310,24 @@ function pinLockScreen(){const d=document.createElement('div');d.id='lock';d.inn
   d.querySelector('#forgot').onclick=()=>{d.querySelector('#pinErr').innerHTML='Your trips are encrypted with the passcode, so they can’t be recovered without it. <button type="button" class="danger" id="wipe" style="margin-top:8px">Erase all trips and start over</button>';
     d.querySelector('#wipe').onclick=()=>{d.querySelector('#pinErr').innerHTML='Tap again to erase everything. <button type="button" class="danger" id="wipe2">Yes, erase all trips</button>';d.querySelector('#wipe2').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}}}
 function pinDlg(){if(!CK)return loginSetupDlg();
-  if(CK.w)return openDlg(PAGE+`<h2>Your account</h2><p class="note">Signed in as <b>${esc(S.dname||'')}</b> (${esc(CK.user)}). myTrip asks you to sign in every time it opens, and your trips are stored encrypted on this phone.</p>
+  if(CK.w)return openDlg(PAGE+`<h2>Your account</h2><p class="note">Signed in as <b>${esc(S.dname||'')}</b> (${esc(CK.user)}). myTrip asks you to sign in every time it opens. ${cloudOn()?'Your trips sync to your account, so you can sign in with this email on any device.':'Your trips are stored encrypted on this device.'}</p>
   ${F('dname','Display name',S.dname||'','text','placeholder="e.g. Jon"')}<button type="button" data-act="dnSave" style="margin-top:8px">Save name</button>
-  <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:16px"><button type="button" data-act="logout">Sign out</button><button type="button" data-act="pwChange">Change password</button><button type="button" data-act="codeNew">Make a new recovery code</button></div>
+  <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:16px"><button type="button" data-act="logout">Sign out</button><button type="button" data-act="pwChange">Change password</button>${cloudOn()?'':'<button type="button" data-act="codeNew">Make a new recovery code</button>'}</div>
   <div class="acts"><button type="button" class="danger" data-act="delAcct" style="margin-right:auto">Delete account</button><button class="pri" value="cancel" formnovalidate>Done</button></div>`,()=>{});
   openDlg(`<h2>Passcode lock</h2><p class="note">myTrip asks for your passcode every time it opens. You can switch to a username and password, which comes with a recovery code in case you forget it.</p>
   <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:12px"><button type="button" class="pri" data-act="loginNew">Switch to username and password</button></div>
   <div class="acts"><button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Turn off lock</button><button value="cancel" formnovalidate>Done</button></div>`,()=>{})}
-function loginSetupDlg(){openDlg(`<h2>Create your account</h2><p class="note">myTrip will ask you to sign in every time it opens, and your trips will be stored encrypted on this phone. You can use the same email as on your other devices. Each device keeps its own account, so move trips between them with Backup and Restore.</p>
+function loginSetupDlg(){openDlg(`<h2>Create your account</h2><p class="note">myTrip will ask you to sign in every time it opens, and your trips will be stored encrypted on this phone. Use the same email and password on all your devices and your trips sync between them.</p>
   ${F('dn','Display name',S.dname||'','text','required placeholder="e.g. Jon"')}${F('u','Email',okEmail(CK?.user)?CK.user:'','email','autocomplete="email" autocapitalize="none" spellcheck="false" required')}${F('p1','Password','','password','autocomplete="new-password" minlength="6" required')}${F('p2','Type it again','','password','autocomplete="new-password" required')}
   <p class="note">Next you’ll get a recovery code. If you forget your password, that code lets you reset it without losing any trips.</p>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Create login</button></div>`,fd=>{
     const u=fd.get('u').trim().toLowerCase(),dn=fd.get('dn').trim(),a=fd.get('p1'),b=fd.get('p2');if(!dn){toast('Enter a display name');return false}if(!okEmail(u)){toast('Enter a valid email address');return false}if(a.length<6){toast('Use at least 6 characters for the password');return false}if(a!==b){toast('The two passwords don’t match');return false}
-    toast('Setting up…');createLogin(u,a,dn).then(c=>{render();codeDlg(c,'Your account is ready.')},()=>toast('This browser can’t encrypt. Login not set.'))})}
+    toast('Setting up…');createLogin(u,a,dn).then(c=>{render();codeDlg(c,'Your account is ready.');cloudLink(u,a)},()=>toast('This browser can’t encrypt. Login not set.'))})}
 function pwDlg(){openDlg(`<h2>Change password</h2>${F('p1','New password','','password','autocomplete="new-password" minlength="6" required')}${F('p2','Type it again','','password','autocomplete="new-password" required')}
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Change password</button></div>`,fd=>{
     const a=fd.get('p1'),b=fd.get('p2');if(a.length<6){toast('Use at least 6 characters');return false}if(a!==b){toast('The two passwords don’t match');return false}
-    setPassword(a).then(()=>toast('Password changed'),()=>toast('Could not change the password'))})}
+    (async()=>{if(cloudOn()){try{const j=await fbAuth('update',{idToken:await fbTok(),password:a,returnSecureToken:true});fbKeep(j,S.cloud.email)}catch(e){toast(e.message==='CREDENTIAL_TOO_OLD_LOGIN_AGAIN'||e.message==='TOKEN_EXPIRED'?'For safety, sign out and back in, then change your password.':cloudMsg(e.message));return}}
+      await setPassword(a);toast(cloudOn()?'Password changed on all your devices. Use it next time you sign in.':'Password changed')})().catch(()=>toast('Could not change the password'))})}
 function codeDlg(code,lead){const txt=`myTrip recovery code\n\nSign in with: ${CK.user}\nRecovery code: ${code}\n\nUse this on the myTrip login screen: tap "Forgot username or password?".\nKeep it somewhere safe and private.\n`;
   openDlg(`<h2>Save your recovery code</h2><p class="note">${esc(lead||'')} If you ever forget your password, this code is the only way to get back into your trips. Write it down or save it somewhere safe, like your password manager.</p>
   <p style="font:600 22px/1.4 ui-monospace,monospace;letter-spacing:.06em;text-align:center;background:var(--card,#f3f3f3);border-radius:12px;padding:16px 8px;margin:12px 0;user-select:all">${esc(code)}</p>
@@ -1256,7 +1350,7 @@ function backSetup(){const A=window.Capacitor?.Plugins?.App;
   if(isNative()&&A&&A.addListener){A.addListener('backButton',()=>handleBack());return}
   try{history.pushState({mt:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({mt:1},'');handleBack()})}catch(e){}}
 backSetup();
-function start(){setTimeout(()=>checkUpdate(false),1500);proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
+function start(){setTimeout(()=>checkUpdate(false),1500);syncStart();proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 splash(()=>{if(ENC)lockScreen();else if(!S.noAcct)welcomeScreen();else start()});
