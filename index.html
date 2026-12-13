@@ -596,7 +596,7 @@ function proDlg(why){proPrice();openDlg(PAGE+`<div class="proh"><span class="pro
 async function proBuy(){const P=IAP();if(!P){toast('Pro is available in the myTrip Android app from Google Play.');return}
   try{const r=await P.purchaseProduct({productIdentifier:PRO_ID,productType:'inapp',quantity:1});
     if(r&&(r.purchaseState==null||r.purchaseState==='PURCHASED'||r.purchaseState==='1')){localStorage.setItem(PRO_KEY,'1');proDlg();toast('🎉 Welcome to myTrip Pro!')}
-    else if(r&&r.purchaseState==='PENDING')toast('Your payment is pending. Pro unlocks as soon as Google Play confirms it.');
+    else if(r&&(r.purchaseState==='PENDING'||r.purchaseState==='2'))toast('Your payment is pending. Pro unlocks as soon as Google Play confirms it.');
     else await proRefresh(),isPro()&&proDlg()}
   catch(e){const m=String(e&&e.message||e);if(!/cancel/i.test(m))toast('Purchase didn’t go through. '+m.slice(0,80))}}
 async function proRestore(){const P=IAP();if(!P){toast('Open the Android app to restore Pro.');return}
