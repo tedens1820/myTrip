@@ -142,6 +142,8 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 .seasc .si{font-size:26px;line-height:1.2}.seasc b{font-size:15px;line-height:1.25}.seasc .note{font-size:13px}.seasc .sw{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seasc .sd{font-size:12px;font-weight:700;color:var(--acc);margin-top:auto;padding-top:4px}
 @media(min-width:1000px){.seasl{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;margin:10px 0 0;padding:0}.seasc{flex:auto}}
 .subback{padding:0 4px;min-height:40px;color:var(--acc);font-weight:700;margin:-4px 0 2px;font-size:16px}
+.proh{text-align:center;padding:6px 0 4px}.probadge{display:inline-block;background:linear-gradient(135deg,#ff5a1f,#ffb020);color:#fff;font:800 13px Archivo,sans-serif;letter-spacing:.08em;padding:4px 12px;border-radius:20px}.proh h2{margin:8px 0 2px;font-size:28px}
+.prol{margin:4px 0 8px;padding:0 14px 0 32px}.prol li{padding:4px 0}.prol.pro{list-style:none;padding-left:14px}
 </style>
 </head>
 <body>
@@ -173,7 +175,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.9';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.10';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -572,12 +574,39 @@ function homeAreaDlg(){openDlg(PAGE+`<div class="shead"><h2>Home area</h2><p cla
   <label for="hq">${S.home?'Change to':'Zip code or city'}</label><div class="row" style="flex-wrap:nowrap"><input id="hq" placeholder="Zip code or city" enterkeyhint="done" style="flex:1"><button type="button" class="pri" data-act="homeSetS">Save</button></div>
   <button type="button" class="ghost" data-act="homeMeS" style="padding-left:0;margin-top:6px">◎ Use my location</button>`)}
 async function homeSetS(g){S.home=g;save();toast('Home area set to '+g.label);if(!S.near){S.near=g;save()}if(!trip())render();dlg.close()}
+
+/* ---------- myTrip Pro (one-time Google Play purchase) ---------- */
+const PRO_ID='mytrip_pro',PRO_KEY='myTrip.pro',FREE_PACKS=2;
+const PRO_ACTS={report:'Mileage report for taxes',repYear:'Mileage report for taxes',combine:'Combine trips',scanRc:'Receipt scan',import:'Google Timeline import'};
+const IAP=()=>isNative()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativePurchases;
+// Pro is sold in the Android app. The website stays fully open.
+// Older Android builds without the billing plugin keep everything unlocked.
+const isPro=()=>!isNative()||!IAP()||localStorage.getItem(PRO_KEY)==='1';
+const ownsPro=ps=>(ps||[]).some(p=>(p.productIdentifier===PRO_ID||(p.productIdentifiers||[]).includes(PRO_ID))&&(p.purchaseState==null||p.purchaseState==='PURCHASED'||p.purchaseState==='1'));
+async function proRefresh(){const P=IAP();if(!P)return;try{const {purchases}=await P.getPurchases({productType:'inapp'});const own=ownsPro(purchases);
+  if(own)localStorage.setItem(PRO_KEY,'1')}catch(e){}}
+let PRO_PRICE='$4.99';
+async function proPrice(){const P=IAP();if(!P)return;try{const {products}=await P.getProducts({productIdentifiers:[PRO_ID],productType:'inapp'});if(products&&products[0]&&products[0].priceString){PRO_PRICE=products[0].priceString;const el=$('#proPrice');if(el)el.textContent=PRO_PRICE}}catch(e){}}
+function proDlg(why){proPrice();openDlg(PAGE+`<div class="proh"><span class="probadge">PRO</span><h2>myTrip Pro</h2><p class="note">${why?esc(why)+' is part of Pro. ':''}One payment, yours forever. No ads, no subscription.</p></div>
+  <div class="sgrp"><div class="sgt">Free, always</div><ul class="prol"><li>Record unlimited trips on the map</li><li>Expenses and per-person split</li><li>Places to visit, seasonal ideas and weather</li><li>Trip cost estimates</li><li>Packing list in every trip, ${FREE_PACKS} saved lists</li><li>Emergency profile and backup</li></ul></div>
+  <div class="sgrp"><div class="sgt">Pro adds</div><ul class="prol pro"><li>📄 Mileage report for taxes (PDF and spreadsheet)</li><li>🔗 Combine trips</li><li>🧾 Receipt scan</li><li>🗺️ Google Timeline import</li><li>🎒 Unlimited saved packing lists</li><li>✨ Every future Pro feature</li></ul></div>
+  ${isPro()?'<p class="been" style="margin-top:14px"><b>✓ You have Pro. Thank you!</b></p>':`<button type="button" class="pri big" style="margin-top:16px" data-act="proBuy">Get Pro for <span id="proPrice">${esc(PRO_PRICE)}</span></button>
+  <button type="button" class="ghost" style="width:100%;margin-top:6px" data-act="proRestore">Restore purchase</button>
+  <p class="note" style="text-align:center;font-size:12px">One-time payment through Google Play.</p>`}`)}
+async function proBuy(){const P=IAP();if(!P){toast('Pro is available in the myTrip Android app from Google Play.');return}
+  try{const r=await P.purchaseProduct({productIdentifier:PRO_ID,productType:'inapp',quantity:1});
+    if(r&&(r.purchaseState==null||r.purchaseState==='PURCHASED'||r.purchaseState==='1')){localStorage.setItem(PRO_KEY,'1');proDlg();toast('🎉 Welcome to myTrip Pro!')}
+    else if(r&&r.purchaseState==='PENDING')toast('Your payment is pending. Pro unlocks as soon as Google Play confirms it.');
+    else await proRefresh(),isPro()&&proDlg()}
+  catch(e){const m=String(e&&e.message||e);if(!/cancel/i.test(m))toast('Purchase didn’t go through. '+m.slice(0,80))}}
+async function proRestore(){const P=IAP();if(!P){toast('Open the Android app to restore Pro.');return}
+  try{await P.restorePurchases().catch(()=>{});await proRefresh();if(isPro()){proDlg();toast('Pro restored')}else toast('No Pro purchase found on this Google account.')}catch(e){toast('Couldn’t reach Google Play. Try again.')}}
 function settingsDlg(){SUB=null;setTimeout(()=>{dlg.dataset.pg='settings'},0);const acc=CK?.w,ini=(S.dname||'?').trim().charAt(0).toUpperCase();
   const it=(ic,t,sub,act,extra)=>`<button type="button" class="sitem${extra||''}" data-act="${act}"><span class="sic">${ic}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="chev">›</span></button>`;
   openDlg(PAGE+`<div class="shead"><h2>Settings</h2></div>
   ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small></span></div>`:''}
   <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔑','Change password','','pwChange')+it('🧾','New recovery code','For when you forget your password','codeNew')+it('🚪','Sign out','','signOut'):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
-  <div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
+  ${isNative()?`<div class="sgrp"><div class="sgt">myTrip Pro</div>${it('⭐',isPro()?'Pro unlocked':'Get myTrip Pro',isPro()?'Thank you for your support!':'One-time '+esc(PRO_PRICE)+' · reports, combine trips, receipt scan and more','pro')}</div>`:''}<div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
   <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('🚗','People and car','People travelling and your car’s mpg','estEdit')+it('🎒','Packing lists',packs().length+' saved list'+(packs().length===1?'':'s'),'packLists')}</div>
   <div class="sgrp"><div class="sgt">Backup</div>${it('⬇️','Download backup','Save to phone or send by email','backup')+it('⬆️','Restore backup','Load trips from a backup file','restore')}</div>
   <div class="sgrp"><div class="sgt">App</div>${it('⟳','Check for updates','Version '+APP_VER,'update')}<a class="sitem" href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener"><span class="sic">🔒</span><span><b>Privacy policy</b></span><span class="chev">›</span></a></div>
@@ -954,7 +983,9 @@ function barHTML(t){const lt=liveTrip();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data-tab],[data-day],.stop');if(!b)return;const t=trip();
   if(b.dataset.tab){tab=b.dataset.tab;render();return}
   if(b.dataset.day){dayF=b.dataset.day;render(true);return}
-  const a=b.dataset.act;if(dlg.dataset.pg==='settings'&&b.closest('#dlg')&&b.classList.contains('sitem'))SUB=settingsDlg;
+  const a=b.dataset.act;if(PRO_ACTS[a]&&!isPro()){SUB=null;proDlg(PRO_ACTS[a]);return}
+  if((a==='packListNew'||a==='packSaveAs')&&!isPro()&&packs().length>=FREE_PACKS){proDlg('More than '+FREE_PACKS+' saved packing lists');return}
+  if(dlg.dataset.pg==='settings'&&b.closest('#dlg')&&b.classList.contains('sitem'))SUB=settingsDlg;
   if(!a){if(e.target.closest('[data-det]'))return;const id=b.dataset.stop;openStop=openStop===id?null:id;render();if(openStop){const s=t.stops.find(x=>x.id===id);mapOn()&&map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}return}
   const stopEl=b.closest('[data-stop]'),sid=stopEl&&stopEl.dataset.stop;
   ({startTrip:startDlg,pause:pauseHere,resume,endTrip:()=>{const lt=liveTrip();openDlg(`<h2>Stop this trip?</h2>${lt.odo?F('odoE','Odometer now (optional)','','number','min="0" step="0.1"'):''}<p class="note">You'll see your places, ${U()==='mi'?'miles':'kilometres'}, fuel economy and spending.</p><div class="acts"><button type="button" class="danger" data-act="delTripId" data-id="${esc(lt.id)}" style="margin-right:auto">Delete whole trip</button><button value="cancel" formnovalidate>Keep recording</button><button class="pri" value="ok">Stop trip</button></div>`,fd=>{const e=+fd.get('odoE');if(lt.odo&&e>lt.odo.start)lt.odo.end=e;setTimeout(endTrip,0)})},nav:()=>openNav(liveTrip()),
@@ -997,7 +1028,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     homeEdit:()=>{S.home=null;save();loadWx();setTimeout(()=>$('#homeQ')&&$('#homeQ').focus(),50)},
     homeSetS:async()=>{const q=$('#hq').value.trim();if(!q){$('#hq').focus();return}try{const g=await geocode(q);if(!g)return toast('Couldn’t find that. Try a zip code or city.');homeSetS(g)}catch(e){toast('Couldn’t look that up. Check your connection.')}},
     homeMeS:async()=>{try{const c=await here();let label='My location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=(a.city||a.town||a.village||a.county||label)+(a.state?', '+a.state:'')}catch(e){}homeSetS({lat:c.latitude,lng:c.longitude,label})}catch(e){toast('Couldn’t get your location.')}},
-    subBack:()=>dlg.close(),homeSet:async()=>{const q=$('#homeQ').value.trim();if(!q)return;try{const g=await geocode(q);if(!g)return toast('Couldn’t find that. Try a zip code or city.');S.home=g;save();loadWx();if(!S.near){S.near=g;save();loadNear(true)}}catch(e){toast('Couldn’t look that up. Check your connection.')}},
+    subBack:()=>dlg.close(),proBuy,proRestore,pro:()=>proDlg(),homeSet:async()=>{const q=$('#homeQ').value.trim();if(!q)return;try{const g=await geocode(q);if(!g)return toast('Couldn’t find that. Try a zip code or city.');S.home=g;save();loadWx();if(!S.near){S.near=g;save();loadNear(true)}}catch(e){toast('Couldn’t look that up. Check your connection.')}},
     homeMe:async()=>{try{const c=await here();let label='My location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=(a.city||a.town||a.village||a.county||label)+(a.state?', '+a.state:'')}catch(e){}
       S.home={q:'',lat:+c.latitude.toFixed(4),lng:+c.longitude.toFixed(4),label};save();loadWx();if(!S.near){S.near=S.home;save();loadNear(true)}}catch(e){toast('Couldn’t get your location. Type your zip code instead.')}},
     nearTrip:()=>{const d=form.dataset.dest,n=form.dataset.nm;startDlg({name:n,dest:d})},
@@ -1149,7 +1180,7 @@ function backSetup(){const A=window.Capacitor?.Plugins?.App;
   if(isNative()&&A&&A.addListener){A.addListener('backButton',()=>handleBack());return}
   try{history.pushState({mt:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({mt:1},'');handleBack()})}catch(e){}}
 backSetup();
-function start(){setTimeout(()=>checkUpdate(false),1500);const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
+function start(){setTimeout(()=>checkUpdate(false),1500);proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 splash(()=>{if(ENC)lockScreen();else if(!S.noAcct)welcomeScreen();else start()});
