@@ -175,7 +175,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.11';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.12';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -1146,10 +1146,13 @@ function splash(next){const d=document.createElement('div');d.id='splash';d.inne
 function pinLockScreen(){const d=document.createElement('div');d.id='lock';d.innerHTML=`<form class="lockf"><h1>myTrip</h1><p class="note">Enter your passcode to open your trips.</p>
   <input type="password" inputmode="numeric" autocomplete="current-password" id="pin" aria-label="Passcode" placeholder="Passcode" required>
   <p class="note" id="pinErr" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Unlock</button>
-  <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot passcode?</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</form>`;document.body.append(d);
+  <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot passcode?</button>
+  <p class="note" style="text-align:center;margin-top:14px">myTrip now uses email sign-in. Unlock with your passcode once, and we'll help you switch, keeping all your trips.</p>
+  <button type="button" class="ghost lnk" id="fresh" style="width:100%;margin-top:4px">Sign in or sign up instead</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</form>`;document.body.append(d);
   const f=d.querySelector('form');setTimeout(()=>d.querySelector('#pin').focus(),50);
   f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('.pri');b.textContent='Unlocking…';b.disabled=true;
-    try{await unlock(d.querySelector('#pin').value);d.remove();start()}catch(err){d.querySelector('#pinErr').textContent='Wrong passcode. Try again.';d.querySelector('#pin').value='';b.textContent='Unlock';b.disabled=false}});
+    try{await unlock(d.querySelector('#pin').value);d.remove();start();setTimeout(()=>openDlg(MODAL+`<h2>Switch to email sign-in</h2><p>myTrip now signs you in with your email and password instead of a passcode. Your trips stay as they are.</p><div class="acts"><button value="cancel" formnovalidate>Later</button><button type="button" class="pri" data-act="loginNew">Set up email sign-in</button></div>`),400)}catch(err){d.querySelector('#pinErr').textContent='Wrong passcode. Try again.';d.querySelector('#pin').value='';b.textContent='Unlock';b.disabled=false}});
+  d.querySelector('#fresh').onclick=()=>{d.querySelector('#pinErr').innerHTML='The trips on this phone are locked with your old passcode. To keep them, unlock with the passcode first. Starting fresh <b>erases them</b>. <button type="button" class="danger" id="fr2" style="margin-top:8px">Erase and go to Sign up / Sign in</button>';d.querySelector('#fr2').onclick=()=>{localStorage.removeItem(KEY);location.reload()}};
   d.querySelector('#forgot').onclick=()=>{d.querySelector('#pinErr').innerHTML='Your trips are encrypted with the passcode, so they can’t be recovered without it. <button type="button" class="danger" id="wipe" style="margin-top:8px">Erase all trips and start over</button>';
     d.querySelector('#wipe').onclick=()=>{d.querySelector('#pinErr').innerHTML='Tap again to erase everything. <button type="button" class="danger" id="wipe2">Yes, erase all trips</button>';d.querySelector('#wipe2').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}}}
 function pinDlg(){if(!CK)return loginSetupDlg();
