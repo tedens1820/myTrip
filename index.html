@@ -147,7 +147,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.1';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.2';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -220,6 +220,8 @@ function drawPath(lg,t,pts,b,colOf){let seg=[],cur=null,cc=null;const flush=()=>
     const c=colOf?colOf(g):null;if(g.m!==cur||c!==cc){flush();cur=g.m;cc=c}if(!seg.length)seg.push([g.a[0],g.a[1]]);seg.push([g.b[0],g.b[1]])}flush()}
 const swatchC=c=>`<i style="display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;background:${c}"></i>`;
 const swatch=m=>`<i style="display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;background:${(MODES[m]||MODES.other)[1]}"></i>`;
+const homeKm=c=>S.home?km([S.home.lat,S.home.lng],[c.lat,c.lon]):null;
+const awayTxt=x=>{const h=homeKm(x.coordinates[0]);return h!=null?fmtD(h/KU())+' from '+esc(S.home.label.replace(/,.*/,'')):fmtD(x.km/KU())+' from '+esc(S.near.label.replace(/,.*/,''))};
 const fmtD=v=>Math.round(v).toLocaleString()+' '+U();
 function econ(t){const d=distOf(t).drive;const fuel=t.exp.filter(e=>e.cat==='Fuel');const cost=fuel.reduce((a,e)=>a+hv(e,t),0);const qty=fuel.reduce((a,e)=>a+(+e.qty||0),0);
   const priced=fuel.filter(e=>+e.qty>0);const price=priced.length?priced.reduce((a,e)=>a+hv(e,t),0)/priced.reduce((a,e)=>a+ +e.qty,0):(+V().price||0);
@@ -390,8 +392,8 @@ async function wxMap(){const el=$('#wxmap');if(!el)return;if(wmap){wmap.remove()
   try{const j=await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json();const f=j.radar.past[j.radar.past.length-1];if(!wmap)return;
     L.tileLayer(j.host+f.path+'/256/{z}/{x}/{y}/2/1_1.png',{opacity:.65,maxNativeZoom:7,maxZoom:12,attribution:'RainViewer'}).addTo(wmap);
     const tag=L.control({position:'topleft'});tag.onAdd=()=>{const d=L.DomUtil.create('div','wxtag');d.textContent='Rain radar · '+new Date(f.time*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});return d};tag.addTo(wmap)}catch(e){}}
-async function geocode(q){const r=await osm('search?limit=1&addressdetails=1&q='+encodeURIComponent(q));if(!r.length)return null;const x=r[0],a=x.address||{};
-  const nm=a.city||a.town||a.village||a.hamlet||x.name||x.display_name.split(',')[0];return{q,lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),label:nm+(a.state&&nm!==a.state?', '+a.state:a.country&&nm!==a.country?', '+a.country:'')}}
+async function geocode(q){const r=await osm('search?limit=1&addressdetails=1&q='+encodeURIComponent(q));if(!r.length)return null;const x=r[0],a=x.address||{},big=/^(state|country|region|province|continent)$/.test(x.addresstype||x.type||'');
+  const nm=a.city||a.town||a.village||a.hamlet||x.name||x.display_name.split(',')[0];return{q,big,lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),label:nm+(a.state&&nm!==a.state?', '+a.state:a.country&&nm!==a.country?', '+a.country:'')}}
 /* trip estimate from home to a place */
 const pastWith=()=>{const m={};for(const t of S.trips)for(const n of (t.with||[]))m[n]=(m[n]||0)+1;return Object.keys(m).sort((a,b)=>m[b]-m[a]).slice(0,8)};
 const withF=v=>`<label for="f_with">Who’s coming with you? <span class="note">(names, for memories)</span></label><input id="f_with" name="with" value="${esc((v||[]).join(', '))}" placeholder="e.g. Ponnu, Anu, Mom" autocapitalize="words">${pastWith().length?`<div class="quick" style="margin-top:6px">${pastWith().map(n=>`<button type="button" class="chip" data-act="addWith" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}`;
@@ -503,12 +505,12 @@ async function loadNear(force){const nr=S.near;const box=$('#near');if(!nr||!box
     pg.forEach(x=>x.km=km([nr.lat,nr.lng],[x.coordinates[0].lat,x.coordinates[0].lon]));pg.sort((a,b)=>(!!b.thumbnail-!!a.thumbnail)||a.km-b.km);
     NEAR={key:nr.lat+','+nr.lng,list:pg.slice(0,20)};showNear()}catch(e){box.innerHTML='<p class="note">Couldn’t load places. Check your connection and try again.</p>'}}
 function showNear(){const box=$('#near');if(!box)return;const nr=S.near;
-  box.innerHTML=beenHTML(visitsNear(nr.lat,nr.lng,20),'to the '+esc(nr.label).replace(/,.*/,'')+' area')+`<div class="mon">Near ${esc(nr.label)}</div>`+(NEAR.list.length?NEAR.list.map((x,i)=>`<div class="sug" data-act="nearOpen" data-i="${i}" role="button" tabindex="0">${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="" loading="lazy">`:'<div class="ph">📍</div>'}<div><div class="nm">${esc(x.title)}</div><div class="note">${esc(x.description||'')}</div><div class="note">${fmtD(x.km/KU())} away${(n=>n?` · <b class="beenb">✓ Been here${n>1?' '+n+'×':''}</b>`:'')(visitsNear(x.coordinates[0].lat,x.coordinates[0].lon,.4).length)}</div></div></div>`).join(''):'<p class="note">No places found nearby. Try a bigger city.</p>')+'<p class="note" style="margin-top:10px">Places and photos from Wikipedia.</p>'}
+  box.innerHTML=beenHTML(visitsNear(nr.lat,nr.lng,20),'to the '+esc(nr.label).replace(/,.*/,'')+' area')+`<div class="mon">Near ${esc(nr.label)}</div>${nr.big?`<p class="note">${esc(nr.label)} is big, so these are near its center. For better ideas, search a city, like a town you plan to visit.</p>`:''}`+(NEAR.list.length?NEAR.list.map((x,i)=>`<div class="sug" data-act="nearOpen" data-i="${i}" role="button" tabindex="0">${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="" loading="lazy">`:'<div class="ph">📍</div>'}<div><div class="nm">${esc(x.title)}</div><div class="note">${esc(x.description||'')}</div><div class="note">${awayTxt(x)}${(n=>n?` · <b class="beenb">✓ Been here${n>1?' '+n+'×':''}</b>`:'')(visitsNear(x.coordinates[0].lat,x.coordinates[0].lon,.4).length)}</div></div></div>`).join(''):'<p class="note">No places found nearby. Try a bigger city.</p>')+'<p class="note" style="margin-top:10px">Places and photos from Wikipedia.</p>'}
 async function nearSet(q){const box=$('#near');box.innerHTML='<p class="note">Looking up '+esc(q)+'…</p>';
   try{const g=await geocode(q);if(!g){box.innerHTML='<p class="note">Couldn’t find “'+esc(q)+'”. Try a city name or a zip code.</p>';return}S.near=g;save();loadNear(true);loadWx()}
   catch(e){box.innerHTML='<p class="note">Couldn’t look that up. Check your connection.</p>'}}
 function nearDlg(x){if(CURX!==x)EDAYS=0;CURX=x;const c=x.coordinates[0],dest=c.lat.toFixed(5)+','+c.lon.toFixed(5);
-  openDlg(`${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin-bottom:12px">`:''}<h2>${esc(x.title)}</h2><p class="note">${esc(x.description||'')} · ${fmtD(x.km/KU())} from ${esc(S.near.label)}</p>
+  openDlg(`${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin-bottom:12px">`:''}<h2>${esc(x.title)}</h2><p class="note">${esc(x.description||'')} · ${awayTxt(x)}</p>
   ${beenHTML(visitsNear(c.lat,c.lon,.4),'here')}<div id="est"><p class="note">Working out the trip…</p></div>
   <details style="margin-top:8px"><summary>About this place</summary><p>${esc(x.extract||'')}</p><p class="note"><a href="https://en.wikipedia.org/?curid=${x.pageid}" target="_blank" rel="noopener">Read more on Wikipedia</a></p></details>
   <div class="acts"><button value="cancel" formnovalidate style="margin-right:auto">Close</button><a class="btnl" href="${esc(navURL(S.nav&&S.nav!=='none'?S.nav:'google',dest))}" target="_blank" rel="noopener">Directions</a><button type="button" class="pri" data-act="nearTrip">Start a trip here</button></div>`);form.dataset.dest=dest;form.dataset.nm=x.title;
