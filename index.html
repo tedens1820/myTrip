@@ -134,6 +134,13 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
  .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
 }
 @media(min-width:1000px) and (hover:hover){button:hover{filter:brightness(.96)}.sitem:hover,.sug:hover{background:var(--card)}}
+.packp{padding:4px 2px 24px}.pkh{margin-top:12px}.pkh .bar{height:10px;border-radius:5px;background:var(--card);overflow:hidden;margin:6px 0 8px}.pkh .bar i{display:block;height:100%;background:#16a34a;transition:width .3s}
+.pk{display:flex;align-items:center;border-top:1px solid var(--line)}.pk:first-child{border-top:0}.pkc{flex:1;display:flex;align-items:center;gap:12px;border:0;background:none;text-align:left;padding:8px 2px;min-height:50px;font-weight:500;border-radius:0}.pk .bx{width:24px;height:24px;flex:none;border:2px solid var(--line);border-radius:7px;display:grid;place-items:center;color:#fff;font-size:14px}.pk.on .bx{background:#16a34a;border-color:#16a34a}.pk.on .pkt{text-decoration:line-through;color:var(--mut)}.pkt{flex:1}.pke{min-height:44px;padding:0 10px}
+.pill{display:inline-block;background:var(--card);border-radius:20px;padding:2px 10px;font-size:12px;color:var(--ink);white-space:nowrap}.pkr{display:flex;gap:6px;margin-bottom:6px}.pkr input{flex:1}
+.seas{margin:12px 0 6px;background:var(--card);border-radius:16px;padding:12px}.seash{display:flex;justify-content:space-between;gap:10px;align-items:start}.seash>span{display:flex;flex-direction:column}.seash b{font-size:17px}.seash select{width:auto;min-width:104px;flex:none;min-height:36px;padding:4px 8px;font-size:14px}
+.seasl{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -12px 0;padding:0 12px 4px}.seasc{flex:0 0 200px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-weight:400;min-height:0}
+.seasc .si{font-size:26px;line-height:1.2}.seasc b{font-size:15px;line-height:1.25}.seasc .note{font-size:13px}.seasc .sw{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seasc .sd{font-size:12px;font-weight:700;color:var(--acc);margin-top:auto;padding-top:4px}
+@media(min-width:1000px){.seasl{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;margin:10px 0 0;padding:0}.seasc{flex:auto}}
 </style>
 </head>
 <body>
@@ -148,7 +155,8 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="stops" aria-selected="true">Places</button>
       <button role="tab" data-tab="money" aria-selected="false">Expenses</button>
-      <button role="tab" data-tab="help" aria-selected="false">Import help</button>
+      <button role="tab" data-tab="pack" aria-selected="false">Packing</button>
+      <button role="tab" data-tab="help" aria-selected="false">Import</button>
     </div>
     <div class="days" id="days"></div>
     <div class="pane" id="pane"></div>
@@ -164,7 +172,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.6';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.8';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -369,15 +377,72 @@ function render(fit){
   const days=dayList(t);if(dayF!=='all'&&!days.includes(dayF))dayF='all';
   const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);
   $('#stats').innerHTML=[[days.length,'days'],[visStops({...t,stops:t.stops}).length===0?0:numberingCount(t),'places'],[fmtD(distOf(t).v),distOf(t).odo?'odometer':'driven'],[money(tot),(t.people||1)>1?money(tot/t.people)+' each':'spent']].map(([v,l])=>`<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
-  $('#days').innerHTML=tab==='help'?'':['all',...days].map(d=>`<button class="${d===dayF?'on':''}" data-day="${d}">${d==='all'?'All days':esc(dayName(d))}</button>`).join('');
-  $('#days').style.display=tab==='help'||!days.length?'none':'';
-  $('#pane').innerHTML=tab==='stops'?stopsHTML(t,days):tab==='money'?moneyHTML(t,days):helpHTML();
+  $('#days').innerHTML=tab==='help'||tab==='pack'?'':['all',...days].map(d=>`<button class="${d===dayF?'on':''}" data-day="${d}">${d==='all'?'All days':esc(dayName(d))}</button>`).join('');
+  $('#days').style.display=tab==='help'||tab==='pack'||!days.length?'none':'';
+  $('#pane').innerHTML=tab==='stops'?stopsHTML(t,days):tab==='money'?moneyHTML(t,days):tab==='pack'?packHTML(t):helpHTML();
   drawMap(fit);
 }
 const numberingCount=t=>Object.keys(numbering(t)).length;
+
+/* ---------- Seasonal ideas ---------- */
+const SEASON={
+ winter:['❄️','Winter ideas','Snow, skiing and warm escapes',[
+  ['⛷️','Ski Breckenridge','Colorado','Big mountain skiing and a snowy old mining town.',39.4817,-106.0384],
+  ['🏔️','Snow at Rocky Mountain NP','Colorado','Snowshoe trails, elk and frozen lakes.',40.3428,-105.6836],
+  ['🎿','Park City','Utah','Two huge ski resorts and a cozy Main Street.',40.6461,-111.498],
+  ['🌨️','Taos Ski Valley','New Mexico','Steep slopes, adobe town and green chile.',36.5960,-105.4545],
+  ['🎄','Christmas in Branson','Missouri','Holiday lights, shows and Ozark views.',36.6437,-93.2185],
+  ['🏖️','Warm escape: Key West','Florida','Sun, sunsets and a classic Overseas Highway drive.',24.5551,-81.78],
+  ['🌵','Big Bend in winter','Texas','Mild days, desert canyons and starry nights.',29.25,-103.25],
+  ['⛸️','Lake Placid','New York','Olympic town with skating, snow and mountain views.',44.2795,-73.9799],
+  ['🌲','Lake Tahoe snow','California','Ski the Sierra and see the blue lake in white.',39.0968,-120.0324],
+  ['🏂','Banff & Lake Louise','Alberta, Canada','Rockies skiing and frozen-lake skating.',51.4254,-116.1773],
+  ['🏔️','Gulmarg','Kashmir, India','Himalayan skiing and a famous gondola.',34.0484,74.3805],
+  ['🌨️','Hokkaido snow','Japan','Powder snow and snow festivals.',43.0618,141.3545]]],
+ spring:['🌸','Spring ideas','Wildflowers, waterfalls and mild weather',[
+  ['🌼','Texas Hill Country bluebonnets','Texas','Wildflower drives around Fredericksburg.',30.2752,-98.872],
+  ['🌸','Cherry blossoms in DC','Washington, D.C.','Tidal Basin blossoms in late March and April.',38.8853,-77.0386],
+  ['💧','Yosemite waterfalls','California','Snowmelt makes the falls roar in spring.',37.7456,-119.5936],
+  ['🌷','Tulip fields of Skagit Valley','Washington','Miles of tulips every April.',48.4232,-122.3343],
+  ['🏜️','Desert bloom at Anza-Borrego','California','Wildflowers carpet the desert.',33.2559,-116.3755],
+  ['🌄','Great Smoky Mountains','Tennessee','Wildflowers and waterfalls on easy trails.',35.6118,-83.4895],
+  ['🪨','Arches & Canyonlands','Utah','Cool spring days are perfect for red-rock hikes.',38.7331,-109.5925],
+  ['🌺','Munnar tea hills','Kerala, India','Green tea gardens and cool hill air.',10.0889,77.0595]]],
+ summer:['☀️','Summer ideas','Road trips, beaches and mountain air',[
+  ['🦬','Yellowstone','Wyoming','Geysers, bison and a classic summer road trip.',44.428,-110.5885],
+  ['🏞️','Glacier National Park','Montana','Drive Going-to-the-Sun Road when it opens.',48.7596,-113.787],
+  ['🌊','Pacific Coast Highway','California','Big Sur cliffs and beach towns.',36.2704,-121.8081],
+  ['🏖️','Outer Banks','North Carolina','Beaches, lighthouses and wild horses.',35.5585,-75.4665],
+  ['⛰️','Colorado mountain road trip','Colorado','Cool air, alpine lakes and Trail Ridge Road.',39.5501,-105.7821],
+  ['🌲','Mackinac Island','Michigan','No cars, just bikes, fudge and lake views.',45.8492,-84.6189],
+  ['🏕️','Grand Teton','Wyoming','Mountain lakes and wildlife at sunrise.',43.7904,-110.6818],
+  ['🦞','Acadia & coastal Maine','Maine','Lobster shacks and rocky coast.',44.3386,-68.2733],
+  ['🏔️','Leh–Ladakh road trip','India','High passes and blue lakes in summer.',34.1526,77.5771]]],
+ fall:['🍁','Fall ideas','Fall colors and cozy road trips',[
+  ['🍂','Aspens in Colorado','Colorado','Golden aspens on the Million Dollar Highway.',37.9375,-107.8123],
+  ['🍁','Vermont fall foliage','Vermont','Red maples, covered bridges and cider.',44.5588,-72.5778],
+  ['🌄','Blue Ridge Parkway','Virginia & N. Carolina','A famous fall-color drive.',36.6,-81.0],
+  ['🍎','Smoky Mountains in fall','Tennessee','Peak color in late October.',35.6118,-83.4895],
+  ['🍁','Ozarks color drive','Arkansas','Scenic Highway 7 and Buffalo River bluffs.',36.0,-93.2],
+  ['🦃','Hocking Hills','Ohio','Gorges, caves and waterfalls in color.',39.4312,-82.5419],
+  ['🌲','White Mountains','New Hampshire','The Kancamagus Highway at peak leaves.',44.0,-71.5],
+  ['🎃','Sedona','Arizona','Mild fall days and red rocks.',34.8697,-111.761],
+  ['🍁','Upper Peninsula','Michigan','Lake Superior views and bright maples.',46.5,-87.4],
+  ['🍂','Algonquin Park','Ontario, Canada','Maple reds in late September.',45.55,-78.6]]]};
+function seasonNow(){const m=new Date().getMonth(),south=(S.home&&S.home.lat<0);const n=m<2||m===11?'winter':m<5?'spring':m<8?'summer':'fall';
+  return south?{winter:'summer',summer:'winter',spring:'fall',fall:'spring'}[n]:n}
+let SEAS=null;
+function seasonHTML(){const k=SEAS||seasonNow(),[ic,tt,sub,L]=SEASON[k],h=S.home;
+  const list=L.map(x=>({x,d:h?km([h.lat,h.lng],[x[4],x[5]]):0})).sort((a,b)=>a.d-b.d).slice(0,6);
+  const drive=d=>{const hr=d*1.25/85;return d<25?'Close by':hr<=24?'≈ '+(hr<1?Math.round(hr*60)+' min':Math.round(hr)+' h')+' drive':'Fly or long road trip'};
+  return`<div class="seas"><div class="seash"><span><b>${ic} ${tt}</b><span class="note">${sub}${h?' · nearest to '+esc(h.label.replace(/,.*/,'')):''}</span></span>
+  <select id="seasSel" aria-label="Season">${['winter','spring','summer','fall'].map(s2=>`<option value="${s2}"${s2===k?' selected':''}>${s2[0].toUpperCase()+s2.slice(1)}</option>`).join('')}</select></div>
+  <div class="seasl">${list.map(({x,d})=>`<button type="button" class="seasc" data-act="seasOpen" data-k="${k}" data-i="${L.indexOf(x)}"><span class="si">${x[0]}</span><b>${esc(x[1])}</b><span class="note">${esc(x[2])}</span><span class="sw">${esc(x[3])}</span><span class="sd">${h?fmtD(d/KU())+' · '+drive(d):''}</span></button>`).join('')}</div></div>`}
+function seasOpen(k,i){const x=SEASON[k][3][i];nearDlg({title:x[1],description:x[2],coordinates:[{lat:x[4],lon:x[5]}],extract:x[3],km:S.home?km([S.home.lat,S.home.lng],[x[4],x[5]]):0})}
+document.addEventListener('change',e=>{if(e.target.id==='seasSel'){SEAS=e.target.value;const b=$('.seas');if(b)b.outerHTML=seasonHTML()}});
 function homeHTML(){const lt=liveTrip();const nr=S.near||{};
   return`<div class="home"><div class="hc1">${lt?`<button class="pri see" data-act="openTrip" data-id="${esc(lt.id)}">Open the trip you’re recording</button>`:''}
-  <div id="wx"></div></div><div class="hc2"><h2>Places to visit</h2><p class="note">Type a zip code, city or country to see places worth a visit nearby.</p>
+  <div id="wx"></div></div><div class="hc2"><h2>Places to visit</h2>${seasonHTML()}<p class="note">Type a zip code, city or country to see places worth a visit nearby.</p>
   <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input id="nearQ" aria-label="Zip code, city or country" placeholder="Zip code, city or country" value="${esc(nr.q||'')}" enterkeyhint="search" style="flex:1"><button class="pri" data-act="nearGo">Search</button></div>
   <button class="ghost" data-act="nearMe" style="margin-top:4px;padding-left:0">◎ Use my location</button>
   <div id="near">${nr.lat?'<p class="note">Loading places…</p>':''}</div></div></div>`}
@@ -391,7 +456,7 @@ function wxCard(label,j,kind,act){const c=j.current,d=j.daily,[ic,tx]=wxc(c.weat
   <div class="wxn"><span class="wxi">${ic}</span><span class="wxt">${deg(c.temperature_2m)}</span><span class="note">${tx}<br>Feels ${deg(c.apparent_temperature)} · wind ${Math.round(c.wind_speed_10m)} ${U()==='mi'?'mph':'km/h'}</span></div>
   <div class="wxd">${d.time.slice(0,3).map((t,i)=>`<div><span class="note">${i?new Date(t+'T12:00').toLocaleDateString(undefined,{weekday:'short'}):'Today'}</span><span>${wxc(d.weather_code[i])[0]} <b>${deg(d.temperature_2m_max[i])}</b> <span class="note">${deg(d.temperature_2m_min[i])}</span></span><span class="note">☔ ${d.precipitation_probability_max[i]??0}%</span></div>`).join('')}</div></div>`}
 const farFromHome=()=>S.home&&S.near&&km([S.home.lat,S.home.lng],[S.near.lat,S.near.lng])>15;
-async function loadWx(){const box=$('#wx');if(!box)return;
+async function loadWx(){const box=$('#wx');if(!box)return;const sb=$('.seas');if(sb)sb.outerHTML=seasonHTML();
   if(!S.home){box.innerHTML=`<div class="wxc"><b>Set your home area</b><p class="note">Your weather and trip costs are worked out from here. It stays the same when you look at other places.</p>
     <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="homeQ" placeholder="Your zip code or city" aria-label="Your zip code or city" enterkeyhint="done" style="flex:1"><button class="pri" data-act="homeSet">Save</button></div>
     <button class="ghost" data-act="homeMe" style="padding-left:0;margin-top:4px">◎ Use my location</button></div>`;return}
@@ -467,13 +532,47 @@ function deleteAcct(){openDlg(`<h2>Delete your account?</h2><p>This erases <b>ev
   <button type="button" data-act="backup" style="width:100%;margin-top:6px">⬇️ Download backup first</button>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button type="button" class="danger" data-act="delAcct2">Delete account</button></div>`)}
 async function wipeAll(){try{localStorage.removeItem(KEY);localStorage.removeItem(ICEK);localStorage.removeItem('myTrip.fx')}catch(e){}try{indexedDB.deleteDatabase('mytrip')}catch(e){}location.replace(location.pathname)}
+
+/* ---------- Packing lists ---------- */
+const PACK_START=[{id:'wk',name:'Weekend trip',items:['Phone charger','Medications','Toothbrush & toothpaste','Clothes for 2 days','Sunglasses','Wallet & ID','Car documents','Snacks & water']}];
+function packs(){if(!S.packs)S.packs=PACK_START.map(x=>({...x,items:x.items.map(t=>({id:uid(),t}))}));return S.packs}
+function packHTML(t){const it=t.pack||[],done=it.filter(x=>x.done).length,ppl=t.with||[];
+  const row=x=>`<div class="pk${x.done?' on':''}"><button type="button" class="pkc" data-act="packTog" data-id="${x.id}" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.t)}"><span class="bx">${x.done?'✓':''}</span><span class="pkt">${esc(x.t)}</span>${x.who?`<span class="pill">${esc(x.who)}</span>`:''}</button><button type="button" class="ghost pke" data-act="packEdit" data-id="${x.id}" aria-label="Edit ${esc(x.t)}">✏️</button></div>`;
+  return`<div class="packp">${it.length?`<div class="pkh"><b>${done} of ${it.length} packed</b>${done===it.length?' <span class="beenb">✓ All set!</span>':''}<div class="bar"><i style="width:${Math.round(done/it.length*100)}%"></i></div></div>`:`<h3 style="margin-top:14px">Packing list</h3><p class="note">Add what you need to bring, or start from one of your saved lists. Tick things off as you pack.</p>`}
+  <div class="pklist">${it.filter(x=>!x.done).map(row).join('')}${it.filter(x=>x.done).map(row).join('')}</div>
+  <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input id="packQ" placeholder="Add an item, like Swimsuit" aria-label="Add an item" enterkeyhint="done" style="flex:1"><button type="button" class="pri" data-act="packAdd">Add</button></div>
+  <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px"><button type="button" data-act="packUse">📋 Add from a saved list</button>${it.length?`<button type="button" data-act="packSaveAs">💾 Save as a list</button>${done?'<button type="button" data-act="packReset">↺ Untick all</button>':''}`:''}</div>
+  ${ppl.length&&it.length?'<p class="note" style="margin-top:8px">Tap ✏️ on an item to give it to someone coming with you.</p>':''}</div>`}
+function packAdd(t){const i=$('#packQ');const v=i&&i.value.trim();if(!v){i&&i.focus();return}(t.pack=t.pack||[]).push({id:uid(),t:v});save();render();setTimeout(()=>$('#packQ')&&$('#packQ').focus(),0)}
+function packItemDlg(t,id){const x=t.pack.find(y=>y.id===id);if(!x)return;const ppl=t.with||[];
+  openDlg(`<h2>Edit item</h2>${F('pt','Item',x.t,'text','required')}
+  <label for="f_who">Who brings it?</label><select id="f_who" name="who"><option value="">Anyone</option>${[...new Set([...(S.dname?[S.dname]:[]),...ppl,...(x.who?[x.who]:[])])].map(n=>`<option${n===x.who?' selected':''}>${esc(n)}</option>`).join('')}</select>
+  ${ppl.length?'':'<p class="note">Add names under “Who’s coming” in Edit trip to give items to people.</p>'}
+  <div class="acts"><button type="button" class="danger" data-act="packDel" data-id="${x.id}">Delete</button><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save</button></div>`,fd=>{const v=fd.get('pt').trim();if(!v){toast('Type the item');return false}x.t=v;x.who=fd.get('who')||'';save();render()})}
+function packUseDlg(t){const L=packs();if(!L.length){toast('No saved lists yet. Make one in ⚙ Settings › Packing lists.');return}
+  openDlg(`<h2>Add from a saved list</h2><p class="note">Items already on this trip’s list won’t be added twice.</p>${L.map(l=>`<button type="button" class="sitem" data-act="packUseId" data-id="${l.id}"><span class="sic">🎒</span><span><b>${esc(l.name)}</b><small>${l.items.length} items</small></span><span class="chev">+</span></button>`).join('')}<div class="acts"><button value="cancel" formnovalidate>Cancel</button></div>`)}
+function packUse(t,id){const l=packs().find(x=>x.id===id);if(!l)return;const have=new Set((t.pack||[]).map(x=>x.t.toLowerCase()));let n=0;t.pack=t.pack||[];for(const i of l.items)if(!have.has(i.t.toLowerCase())){t.pack.push({id:uid(),t:i.t});n++}save();dlg.close();render();toast(n?`Added ${n} item${n>1?'s':''} from “${l.name}”`:'Everything on that list is already here')}
+function packSaveAs(t){openDlg(`<h2>Save as a list</h2><p class="note">Reuse these ${t.pack.length} items on your next trip.</p>${F('ln','List name',t.name+' list','text','required')}<div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save list</button></div>`,fd=>{const n=fd.get('ln').trim();if(!n)return false;packs().push({id:uid(),name:n,items:t.pack.map(x=>({id:uid(),t:x.t}))});save();toast('Saved “'+n+'”')})}
+function packListsDlg(){const L=packs();openDlg(PAGE+`<div class="shead"><h2>Packing lists</h2><p class="note">Saved lists you can add to any trip. Tap one to change it.</p></div>
+  <div class="sgrp">${L.length?L.map(l=>`<button type="button" class="sitem" data-act="packListEdit" data-id="${l.id}"><span class="sic">🎒</span><span><b>${esc(l.name)}</b><small>${l.items.length} item${l.items.length===1?'':'s'}${l.items.length?' · '+esc(l.items.slice(0,3).map(x=>x.t).join(', '))+(l.items.length>3?'…':''):''}</small></span><span class="chev">›</span></button>`).join(''):'<p class="note" style="padding:12px">No lists yet.</p>'}</div>
+  <button type="button" class="pri big" style="margin-top:14px" data-act="packListNew">+ New list</button>`)}
+function packListEdit(id){const L=packs(),l=id?L.find(x=>x.id===id):{id:uid(),name:'',items:[]};if(!l)return;
+  const rowI=v=>`<div class="pkr"><input name="it" value="${esc(v)}" aria-label="Item" placeholder="Item"><button type="button" class="ghost" data-act="packRowDel" aria-label="Remove item">✕</button></div>`;
+  openDlg(PAGE+`<div class="shead"><h2>${id?'Edit list':'New list'}</h2></div>${F('ln','List name',l.name,'text','required placeholder="e.g. Beach trip"')}
+  <label>Items</label><div id="pkrows">${l.items.map(x=>rowI(x.t)).join('')}${rowI('')}</div>
+  <button type="button" data-act="packRowAdd" style="margin-top:6px">+ Add item</button>
+  <div class="acts">${id?`<button type="button" class="danger" data-act="packListDel" data-id="${l.id}">Delete list</button>`:''}<button type="button" data-act="packLists">Cancel</button><button class="pri" value="ok">Save</button></div>`,fd=>{const n=fd.get('ln').trim();if(!n){toast('Give the list a name');return false}
+    l.name=n;l.items=fd.getAll('it').map(v=>v.trim()).filter(Boolean).map(t=>({id:uid(),t}));if(!id)L.push(l);save();toast('Saved “'+n+'”');setTimeout(packListsDlg,0)});
+  if(!id)setTimeout(()=>$('#f_ln')&&$('#f_ln').focus(),50)}
+const PKROW='<div class="pkr"><input name="it" aria-label="Item" placeholder="Item"><button type="button" class="ghost" data-act="packRowDel" aria-label="Remove item">✕</button></div>';
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='packQ'){e.preventDefault();const t=trip();t&&packAdd(t)}else if(e.target.name==='it'&&e.target.closest('#pkrows')){e.preventDefault();const r=e.target.closest('.pkr');if(!r.nextElementSibling){r.insertAdjacentHTML('afterend',PKROW)}r.nextElementSibling.querySelector('input').focus()}});
 function settingsDlg(){const acc=CK?.w,ini=(S.dname||'?').trim().charAt(0).toUpperCase();
   const it=(ic,t,sub,act,extra)=>`<button type="button" class="sitem${extra||''}" data-act="${act}"><span class="sic">${ic}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="chev">›</span></button>`;
   openDlg(PAGE+`<div class="shead"><h2>Settings</h2></div>
   ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small></span></div>`:''}
   <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔑','Change password','','pwChange')+it('🧾','New recovery code','For when you forget your password','codeNew')+it('🚪','Sign out','','signOut'):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
   <div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
-  <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('🚗','People and car','People travelling and your car’s mpg','estEdit')}</div>
+  <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('🚗','People and car','People travelling and your car’s mpg','estEdit')+it('🎒','Packing lists',packs().length+' saved list'+(packs().length===1?'':'s'),'packLists')}</div>
   <div class="sgrp"><div class="sgt">Backup</div>${it('⬇️','Download backup','Save to phone or send by email','backup')+it('⬆️','Restore backup','Load trips from a backup file','restore')}</div>
   <div class="sgrp"><div class="sgt">App</div>${it('⟳','Check for updates','Version '+APP_VER,'update')}<a class="sitem" href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener"><span class="sic">🔒</span><span><b>Privacy policy</b></span><span class="chev">›</span></a></div>
   ${acc?`<div class="sgrp">${it('🗑️','Delete account','Erase your account and all trips','delAcct',' red')}</div>`:''}`)}
@@ -533,7 +632,7 @@ async function nearSet(q){const box=$('#near');box.innerHTML='<p class="note">Lo
 function nearDlg(x){if(CURX!==x)EDAYS=0;CURX=x;const c=x.coordinates[0],dest=c.lat.toFixed(5)+','+c.lon.toFixed(5);
   openDlg(PAGE+`${x.thumbnail?`<img src="${esc(x.thumbnail.source)}" alt="" style="width:100%;max-height:240px;object-fit:cover;border-radius:14px;margin-bottom:12px">`:''}<h2>${esc(x.title)}</h2><p class="note">${esc(x.description||'')} · ${awayTxt(x)}</p>
   ${beenHTML(visitsNear(c.lat,c.lon,.4),'here')}<div id="est"><p class="note">Working out the trip…</p></div>
-  <details style="margin-top:8px"><summary>About this place</summary><p>${esc(x.extract||'')}</p><p class="note"><a href="https://en.wikipedia.org/?curid=${x.pageid}" target="_blank" rel="noopener">Read more on Wikipedia</a></p></details>
+  <details style="margin-top:8px"><summary>About this place</summary><p>${esc(x.extract||'')}</p>${x.pageid?`<p class="note"><a href="https://en.wikipedia.org/?curid=${x.pageid}" target="_blank" rel="noopener">Read more on Wikipedia</a></p>`:''}</details>
   <div class="acts"><button value="cancel" formnovalidate style="margin-right:auto">Close</button><a class="btnl" href="${esc(navURL(S.nav&&S.nav!=='none'?S.nav:'google',dest))}" target="_blank" rel="noopener">Directions</a><button type="button" class="pri" data-act="nearTrip">Start a trip here</button></div>`);form.dataset.dest=dest;form.dataset.nm=x.title;
   estHTML({lat:c.lat,lng:c.lon}).then(h=>{const el=$('#est');if(el&&CURX===x)el.innerHTML=h},()=>{const el=$('#est');if(el)el.innerHTML='<p class="note">Couldn’t work out the trip. Check your connection.</p>'})}
 function dayList(t){const s=new Set([...t.stops.map(x=>x.s.slice(0,10)),...t.exp.map(e=>e.day)]);const a=[...s].filter(Boolean).sort();return a}
@@ -876,10 +975,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     focusPl:()=>{const pd=form.querySelector(`.pdet[data-for="${b.dataset.id}"]`);if(pd){form.querySelectorAll('.pdet').forEach(x=>{if(x!==pd)x.hidden=true});pd.hidden=!pd.hidden}
       if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();if(!pd)document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
     modeF:()=>tripsDlg(b.dataset.m),
+    packTog:()=>{const x=(t.pack||[]).find(y=>y.id===b.dataset.id);if(x){x.done=!x.done;save();render()}},packAdd:()=>packAdd(t),packEdit:()=>packItemDlg(t,b.dataset.id),
+    packDel:()=>{t.pack=t.pack.filter(y=>y.id!==b.dataset.id);save();dlg.close();render()},packUse:()=>packUseDlg(t),packUseId:()=>packUse(t,b.dataset.id),packSaveAs:()=>packSaveAs(t),packReset:()=>{t.pack.forEach(x=>x.done=false);save();render()},
+    packLists:packListsDlg,packListNew:()=>packListEdit(),packListEdit:()=>packListEdit(b.dataset.id),packRowAdd:()=>{$('#pkrows').insertAdjacentHTML('beforeend',PKROW);$('#pkrows').lastElementChild.querySelector('input').focus()},packRowDel:()=>{const r=b.closest('.pkr');if($('#pkrows').children.length>1)r.remove();else r.querySelector('input').value=''},
+    packListDel:()=>{const l=packs().find(x=>x.id===b.dataset.id);ask('Delete this list?','“'+(l?l.name:'')+'” will be removed. Trips that already used it keep their items.','Delete',()=>{S.packs=packs().filter(x=>x.id!==b.dataset.id);save();setTimeout(packListsDlg,0)})},
     nearGo:()=>{const q=$('#nearQ').value.trim();if(q)nearSet(q)},
     nearMe:async()=>{const box=$('#near');box.innerHTML='<p class="note">Getting your location…</p>';try{const c=await here();let label='your location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=a.city||a.town||a.village||a.county||label}catch(e){}
       S.near={q:'',lat:+c.latitude.toFixed(4),lng:+c.longitude.toFixed(4),label};save();$('#nearQ').value='';loadNear(true);loadWx()}catch(e){box.innerHTML='<p class="note">Couldn’t get your location. Allow location for myTrip, or type a city instead.</p>'}},
-    nearOpen:()=>nearDlg(NEAR.list[+b.dataset.i]),
+    seasOpen:()=>seasOpen(b.dataset.k,+b.dataset.i),nearOpen:()=>nearDlg(NEAR.list[+b.dataset.i]),
     estEdit:estDlg,dnEdit:dnDlg,homeEditS:()=>{dlg.close();if(trip()){S.cur=null;render()}S.home=null;save();loadWx();setTimeout(()=>{const q=$('#homeQ');if(q){q.scrollIntoView({block:'center'});q.focus()}},100)},signOut:signOutAsk,delAcct:deleteAcct,update:()=>checkUpdate(true),updNow:()=>doUpdate(b.dataset.v),updLater:()=>{sessionStorage.setItem('mtLater',b.dataset.v);dlg.close();toast('No problem. You can update any time from ⚙ Settings › Check for updates.',5000)},
     delAcct2:()=>ask('Are you sure?','All your trips and your account will be permanently deleted from this phone. This can’t be undone.','Yes, delete everything',wipeAll),dnSave:()=>{const v=form.querySelector('[name=dname]').value.trim();if(!v)return toast('Enter a display name');S.dname=v;save();render();toast('Name saved: '+possess(v)+' Trips')},ice:iceView,iceEdit,
     estDays:()=>{EDAYS=+b.dataset.n;const c=CURX.coordinates[0];estHTML({lat:c.lat,lng:c.lon}).then(h=>{const el=$('#est');if(el)el.innerHTML=h})},
