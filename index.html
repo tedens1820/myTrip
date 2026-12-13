@@ -175,7 +175,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.12';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.13';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -1081,13 +1081,15 @@ function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.cre
   <label for="lu">${em?'Email':'Username or email'}</label><input id="lu" type="${em?'email':'text'}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
   <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
   <p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri" style="width:100%;min-height:52px">Sign in</button>
-  <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot ${em?'email':'username'} or password?</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</form>`;
+  <button type="button" class="ghost" id="forgot" style="width:100%;margin-top:8px">Forgot ${em?'email':'username'} or password?</button><button type="button" class="ghost lnk" id="other" style="width:100%;margin-top:4px">Use a different account</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</form>`;
     const f=d.querySelector('form'),err=d.querySelector('.err');setTimeout(()=>d.querySelector('#lu').focus(),50);
     eyes(d);
     f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('.pri');b.textContent='Signing in…';b.disabled=true;
       try{await login(d.querySelector('#lu').value,d.querySelector('#lp').value);d.remove();start()}
       catch(x){err.textContent='Wrong '+(em?'email':'username')+' or password. Try again.';d.querySelector('#lp').value='';b.textContent='Sign in';b.disabled=false}});
-    d.querySelector('#forgot').onclick=forgot};
+    d.querySelector('#forgot').onclick=forgot;
+    d.querySelector('#other').onclick=()=>{err.innerHTML=`This phone already has a myTrip account. Accounts are saved on each device, so to use a different one here, this phone’s account and trips must be erased. To keep them, sign in first and use ⚙ Settings › Download backup. <button type="button" class="danger" id="oth2" style="margin-top:8px">Erase this phone’s account</button>`;
+      d.querySelector('#oth2').onclick=()=>{err.innerHTML='This can’t be undone. <button type="button" class="danger" id="oth3">Yes, erase and start over</button>';d.querySelector('#oth3').onclick=()=>{localStorage.removeItem(KEY);location.reload()}}}};
   const forgot=()=>{d.innerHTML=`<form class="lockf"><h1>Reset password</h1><p class="note">Type the recovery code you saved when you set up your login. It looks like ABCD-EFGH-JKLM-NPQR.</p>
   <label for="rc">Recovery code</label><input id="rc" autocapitalize="characters" autocomplete="off" spellcheck="false" required style="text-transform:uppercase;letter-spacing:.08em">
   <label for="np1">New password</label><input id="np1" type="password" autocomplete="new-password" minlength="6" required>
@@ -1118,7 +1120,7 @@ function demoTrips(){if(S.trips.length)return;const D=(n)=>{const d=new Date();d
     exp:[{id:uid(),cat:'Fuel',amt:48.6,day:d1},{id:uid(),cat:'Food',amt:72.4,day:d1},{id:uid(),cat:'Hotel',amt:164,day:d1},{id:uid(),cat:'Food',amt:58.9,day:d2}],
     pack:[{id:uid(),t:'Phone charger',done:true},{id:uid(),t:'Swimsuit',who:'Sam'},{id:uid(),t:'Sunglasses'}]})}
 function welcomeScreen(){const d=document.createElement('div');d.id='lock';document.body.append(d);
-  const home=()=>{d.innerHTML=`<div class="lockf">${BRAND()}<button class="pri big" id="goUp">Sign up</button><button class="big" id="goIn" style="margin-top:10px">Sign in</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</div>`;
+  const home=()=>{d.innerHTML=`<div class="lockf">${BRAND()}<button class="pri big" id="goUp">Sign up</button><button class="big" id="goIn" style="margin-top:10px">Sign in</button><p class="note" style="text-align:center;margin-top:14px;font-size:13px">Your account is saved on this device only. On a new phone or browser? Sign up with the same email, then use ⚙ Settings › Restore backup to bring your trips over.</p>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</div>`;
     d.querySelector('#goUp').onclick=up;d.querySelector('#goIn').onclick=inn};
   const show=f=>eyes(f);
   const up=()=>{d.innerHTML=`<form class="lockf" novalidate><div class="brand sm"><img src="icon-192.png" alt="" width="44" height="44"><h1>myTrip</h1></div><h2 class="lockh">Create your account</h2>
@@ -1163,7 +1165,7 @@ function pinDlg(){if(!CK)return loginSetupDlg();
   openDlg(`<h2>Passcode lock</h2><p class="note">myTrip asks for your passcode every time it opens. You can switch to a username and password, which comes with a recovery code in case you forget it.</p>
   <div class="row" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:12px"><button type="button" class="pri" data-act="loginNew">Switch to username and password</button></div>
   <div class="acts"><button type="button" class="danger" data-act="pinOff" style="margin-right:auto">Turn off lock</button><button value="cancel" formnovalidate>Done</button></div>`,()=>{})}
-function loginSetupDlg(){openDlg(`<h2>Create your account</h2><p class="note">myTrip will ask you to sign in every time it opens, and your trips will be stored encrypted on this phone.</p>
+function loginSetupDlg(){openDlg(`<h2>Create your account</h2><p class="note">myTrip will ask you to sign in every time it opens, and your trips will be stored encrypted on this phone. You can use the same email as on your other devices. Each device keeps its own account, so move trips between them with Backup and Restore.</p>
   ${F('dn','Display name',S.dname||'','text','required placeholder="e.g. Jon"')}${F('u','Email',okEmail(CK?.user)?CK.user:'','email','autocomplete="email" autocapitalize="none" spellcheck="false" required')}${F('p1','Password','','password','autocomplete="new-password" minlength="6" required')}${F('p2','Type it again','','password','autocomplete="new-password" required')}
   <p class="note">Next you’ll get a recovery code. If you forget your password, that code lets you reset it without losing any trips.</p>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Create login</button></div>`,fd=>{
