@@ -189,7 +189,7 @@ details.more{margin-top:16px;border:1px solid var(--line);border-radius:14px;pad
 {
 // Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
 if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
-const KEY='myTrip.v1';const APP_VER='2026.12.13.16';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.17';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -495,7 +495,7 @@ async function geocode(q){const r=await osm('search?limit=1&addressdetails=1&q='
   const nm=a.city||a.town||a.village||a.hamlet||x.name||x.display_name.split(',')[0];return{q,big,lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4),label:nm+(a.state&&nm!==a.state?', '+a.state:a.country&&nm!==a.country?', '+a.country:'')}}
 /* trip estimate from home to a place */
 const pastWith=()=>{const m={};for(const t of S.trips)for(const n of (t.with||[]))m[n]=(m[n]||0)+1;return Object.keys(m).sort((a,b)=>m[b]-m[a]).slice(0,8)};
-const withF=v=>`<label for="f_with">Who’s coming with you? <span class="note">(names, for memories)</span></label><input id="f_with" name="with" value="${esc((v||[]).join(', '))}" placeholder="e.g. Ponnu, Anu, Mom" autocapitalize="words">${pastWith().length?`<div class="quick" style="margin-top:6px">${pastWith().map(n=>`<button type="button" class="chip" data-act="addWith" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}`;
+const withF=v=>`<label for="f_with">Who’s coming with you? <span class="note">(names, for memories)</span></label><input id="f_with" name="with" value="${esc((v||[]).join(', '))}" placeholder="Type names, separated by commas" autocapitalize="words">`;
 const parseWith=v=>[...new Set(String(v||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))];
 function splitHTML(t,tot){const n=t.people||1;if(n<2||!tot)return'';const who=['You',...(t.with||[])].slice(0,n);while(who.length<n)who.push('Person '+(who.length+1));
   return`<div class="split"><div class="exp" style="border:0"><span><b>Split between ${n} people</b></span><b>${money(tot/n,t)} each</b></div><div class="note">${who.map(esc).join(' · ')}</div></div>`}
