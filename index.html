@@ -719,9 +719,9 @@ function helpHTML(){return`<div style="padding-top:12px"><h3>Get your Google Map
 /* ---------- dialogs ---------- */
 const dlg=$('#dlg'),form=$('#dlgForm');let onOK=null;
 const PAGE='<!--page-->';
-let SUB=null;const MODAL='<!--modal-->';
+let SUB=null;const isModal=()=>{try{return dlg.matches(':modal')}catch(e){return !dlg.classList.contains('page')}};const MODAL='<!--modal-->';
 function openDlg(html,ok,cls){if(SUB&&!html.startsWith(MODAL)&&!html.startsWith(PAGE)&&cls!=='full')html=PAGE+html;if(SUB&&html.startsWith(PAGE)&&!html.includes('data-act="subBack"'))html=PAGE+'<button type="button" class="ghost subback" data-act="subBack">‹ Settings</button>'+html.slice(PAGE.length);dlg.dataset.pg='';const pg=html.startsWith(PAGE)||cls==='full';const wasPg=dlg.classList.contains('page');
-  if(dlg.open&&(pg!==wasPg||pg&&dlg.matches(':modal'))){dlg._swap=true;dlg.close();dlg._swap=false}
+  if(dlg.open&&(pg!==wasPg||pg&&isModal())){dlg._swap=true;dlg.close();dlg._swap=false}
   form.innerHTML=html;eyes(form);onOK=ok;dlg.className=pg?'page'+(cls==='full'?' full':''):(cls||'');
   document.documentElement.style.setProperty('--hh',document.querySelector('header.bar').offsetHeight+'px');
   if(!dlg.open){pg?dlg.show():dlg.showModal()}document.body.classList.toggle('pageopen',pg);form.scrollTop=0;dlg.scrollTop=0;const f=form.querySelector('input,select');f&&f.focus()}
