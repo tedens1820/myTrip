@@ -141,6 +141,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 .seasl{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -12px 0;padding:0 12px 4px}.seasc{flex:0 0 200px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-weight:400;min-height:0}
 .seasc .si{font-size:26px;line-height:1.2}.seasc b{font-size:15px;line-height:1.25}.seasc .note{font-size:13px}.seasc .sw{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seasc .sd{font-size:12px;font-weight:700;color:var(--acc);margin-top:auto;padding-top:4px}
 @media(min-width:1000px){.seasl{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;margin:10px 0 0;padding:0}.seasc{flex:auto}}
+.subback{padding:0 4px;min-height:40px;color:var(--acc);font-weight:700;margin:-4px 0 2px;font-size:16px}
 </style>
 </head>
 <body>
@@ -172,7 +173,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.8';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.9';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -562,11 +563,16 @@ function packListEdit(id){const L=packs(),l=id?L.find(x=>x.id===id):{id:uid(),na
   <label>Items</label><div id="pkrows">${l.items.map(x=>rowI(x.t)).join('')}${rowI('')}</div>
   <button type="button" data-act="packRowAdd" style="margin-top:6px">+ Add item</button>
   <div class="acts">${id?`<button type="button" class="danger" data-act="packListDel" data-id="${l.id}">Delete list</button>`:''}<button type="button" data-act="packLists">Cancel</button><button class="pri" value="ok">Save</button></div>`,fd=>{const n=fd.get('ln').trim();if(!n){toast('Give the list a name');return false}
-    l.name=n;l.items=fd.getAll('it').map(v=>v.trim()).filter(Boolean).map(t=>({id:uid(),t}));if(!id)L.push(l);save();toast('Saved “'+n+'”');setTimeout(packListsDlg,0)});
+    l.name=n;l.items=fd.getAll('it').map(v=>v.trim()).filter(Boolean).map(t=>({id:uid(),t}));if(!id)L.push(l);save();toast('Saved “'+n+'”');packListsDlg();return false});
   if(!id)setTimeout(()=>$('#f_ln')&&$('#f_ln').focus(),50)}
 const PKROW='<div class="pkr"><input name="it" aria-label="Item" placeholder="Item"><button type="button" class="ghost" data-act="packRowDel" aria-label="Remove item">✕</button></div>';
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='packQ'){e.preventDefault();const t=trip();t&&packAdd(t)}else if(e.target.name==='it'&&e.target.closest('#pkrows')){e.preventDefault();const r=e.target.closest('.pkr');if(!r.nextElementSibling){r.insertAdjacentHTML('afterend',PKROW)}r.nextElementSibling.querySelector('input').focus()}});
-function settingsDlg(){const acc=CK?.w,ini=(S.dname||'?').trim().charAt(0).toUpperCase();
+function homeAreaDlg(){openDlg(PAGE+`<div class="shead"><h2>Home area</h2><p class="note">Your weather, distances and trip costs are worked out from here.</p></div>
+  ${S.home?`<div class="acct"><span>🏠 <b>${esc(S.home.label)}</b></span></div>`:''}
+  <label for="hq">${S.home?'Change to':'Zip code or city'}</label><div class="row" style="flex-wrap:nowrap"><input id="hq" placeholder="Zip code or city" enterkeyhint="done" style="flex:1"><button type="button" class="pri" data-act="homeSetS">Save</button></div>
+  <button type="button" class="ghost" data-act="homeMeS" style="padding-left:0;margin-top:6px">◎ Use my location</button>`)}
+async function homeSetS(g){S.home=g;save();toast('Home area set to '+g.label);if(!S.near){S.near=g;save()}if(!trip())render();dlg.close()}
+function settingsDlg(){SUB=null;setTimeout(()=>{dlg.dataset.pg='settings'},0);const acc=CK?.w,ini=(S.dname||'?').trim().charAt(0).toUpperCase();
   const it=(ic,t,sub,act,extra)=>`<button type="button" class="sitem${extra||''}" data-act="${act}"><span class="sic">${ic}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="chev">›</span></button>`;
   openDlg(PAGE+`<div class="shead"><h2>Settings</h2></div>
   ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small></span></div>`:''}
@@ -684,7 +690,8 @@ function helpHTML(){return`<div style="padding-top:12px"><h3>Get your Google Map
 /* ---------- dialogs ---------- */
 const dlg=$('#dlg'),form=$('#dlgForm');let onOK=null;
 const PAGE='<!--page-->';
-function openDlg(html,ok,cls){const pg=html.startsWith(PAGE)||cls==='full';const wasPg=dlg.classList.contains('page');
+let SUB=null;const MODAL='<!--modal-->';
+function openDlg(html,ok,cls){if(SUB&&!html.startsWith(MODAL)&&!html.startsWith(PAGE)&&cls!=='full')html=PAGE+html;if(SUB&&html.startsWith(PAGE)&&!html.includes('data-act="subBack"'))html=PAGE+'<button type="button" class="ghost subback" data-act="subBack">‹ Settings</button>'+html.slice(PAGE.length);dlg.dataset.pg='';const pg=html.startsWith(PAGE)||cls==='full';const wasPg=dlg.classList.contains('page');
   if(dlg.open&&(pg!==wasPg||pg&&dlg.matches(':modal'))){dlg._swap=true;dlg.close();dlg._swap=false}
   form.innerHTML=html;eyes(form);onOK=ok;dlg.className=pg?'page'+(cls==='full'?' full':''):(cls||'');
   document.documentElement.style.setProperty('--hh',document.querySelector('header.bar').offsetHeight+'px');
@@ -747,7 +754,7 @@ async function mergeTrips(ts,name,keep){const cur=ts[0].cur||'USD',cp=x=>JSON.pa
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
   if(t.live)unwatch();t.exp.forEach(e=>e.rc&&delRc(e.id));S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
-function ask(title,msg,okLabel,fn){openDlg(`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok" style="background:#d4281c;border-color:#d4281c">${esc(okLabel)}</button></div>`,()=>{fn()})}
+function ask(title,msg,okLabel,fn){openDlg(MODAL+`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok" style="background:#d4281c;border-color:#d4281c">${esc(okLabel)}</button></div>`,()=>fn())}
 function repData(y){const trips=S.trips.filter(t=>!t.live&&(t.purpose||'personal')!=='personal'&&t.start.slice(0,4)===String(y)).sort((a,b)=>a.start<b.start?-1:1);
   const rows=trips.map(t=>{const mi=distOf(t).drive;const p=t.purpose;const rate=rateFor(y,p);const ex=t.exp.filter(e=>e.cat==='Parking'||e.cat==='Tolls').reduce((a,e)=>a+hv(e,t),0);
     return{t,date:t.start,name:t.name,p,mi,rate,ded:U()==='mi'?mi*rate:0,pt:ex,spent:t.exp.reduce((a,e)=>a+hv(e,t),0)}});
@@ -927,7 +934,7 @@ function tripMap(t){const el=document.getElementById('smap');if(!el)return;if(sm
   smap._pins={};
   t.stops.filter(s=>nums[s.id]).forEach(s=>{b.push([s.lat,s.lng]);const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:`<div class="pin${s.manual?' m':''}">${nums[s.id]}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(smap);m.bindTooltip(esc(s.name||'Unnamed place')+' · '+hm(s.s));smap._pins[s.id]=m});
   if(b.length)smap.fitBounds(b,{padding:[28,28],maxZoom:15});else smap.setView([20,0],2)}
-dlg.addEventListener('close',()=>{if(!dlg._swap)document.body.classList.remove('pageopen');if(smap){smap.remove();smap=null}});
+dlg.addEventListener('close',()=>{if(!dlg._swap)document.body.classList.remove('pageopen');if(!dlg._swap&&SUB&&dlg.dataset.pg!=='settings'){const f=SUB;setTimeout(()=>{if(!dlg.open&&SUB===f)f()},0)}if(smap){smap.remove();smap=null}});
 let watchId=null;
 function watch(){if(watchId!=null||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(p=>{const t=liveTrip();if(!t)return unwatch();if(p.coords.accuracy>200)return;const n=t.path.length;addPt(t,p.coords);if(t.path.length!==n){save();if(!dlg.open)drawMap()}},()=>{},{enableHighAccuracy:true,maximumAge:10000})}
 function unwatch(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null}
@@ -947,7 +954,7 @@ function barHTML(t){const lt=liveTrip();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data-tab],[data-day],.stop');if(!b)return;const t=trip();
   if(b.dataset.tab){tab=b.dataset.tab;render();return}
   if(b.dataset.day){dayF=b.dataset.day;render(true);return}
-  const a=b.dataset.act;
+  const a=b.dataset.act;if(dlg.dataset.pg==='settings'&&b.closest('#dlg')&&b.classList.contains('sitem'))SUB=settingsDlg;
   if(!a){if(e.target.closest('[data-det]'))return;const id=b.dataset.stop;openStop=openStop===id?null:id;render();if(openStop){const s=t.stops.find(x=>x.id===id);mapOn()&&map.setView([s.lat,s.lng],Math.max(map.getZoom(),14))}return}
   const stopEl=b.closest('[data-stop]'),sid=stopEl&&stopEl.dataset.stop;
   ({startTrip:startDlg,pause:pauseHere,resume,endTrip:()=>{const lt=liveTrip();openDlg(`<h2>Stop this trip?</h2>${lt.odo?F('odoE','Odometer now (optional)','','number','min="0" step="0.1"'):''}<p class="note">You'll see your places, ${U()==='mi'?'miles':'kilometres'}, fuel economy and spending.</p><div class="acts"><button type="button" class="danger" data-act="delTripId" data-id="${esc(lt.id)}" style="margin-right:auto">Delete whole trip</button><button value="cancel" formnovalidate>Keep recording</button><button class="pri" value="ok">Stop trip</button></div>`,fd=>{const e=+fd.get('odoE');if(lt.odo&&e>lt.odo.start)lt.odo.end=e;setTimeout(endTrip,0)})},nav:()=>openNav(liveTrip()),
@@ -978,17 +985,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     packTog:()=>{const x=(t.pack||[]).find(y=>y.id===b.dataset.id);if(x){x.done=!x.done;save();render()}},packAdd:()=>packAdd(t),packEdit:()=>packItemDlg(t,b.dataset.id),
     packDel:()=>{t.pack=t.pack.filter(y=>y.id!==b.dataset.id);save();dlg.close();render()},packUse:()=>packUseDlg(t),packUseId:()=>packUse(t,b.dataset.id),packSaveAs:()=>packSaveAs(t),packReset:()=>{t.pack.forEach(x=>x.done=false);save();render()},
     packLists:packListsDlg,packListNew:()=>packListEdit(),packListEdit:()=>packListEdit(b.dataset.id),packRowAdd:()=>{$('#pkrows').insertAdjacentHTML('beforeend',PKROW);$('#pkrows').lastElementChild.querySelector('input').focus()},packRowDel:()=>{const r=b.closest('.pkr');if($('#pkrows').children.length>1)r.remove();else r.querySelector('input').value=''},
-    packListDel:()=>{const l=packs().find(x=>x.id===b.dataset.id);ask('Delete this list?','“'+(l?l.name:'')+'” will be removed. Trips that already used it keep their items.','Delete',()=>{S.packs=packs().filter(x=>x.id!==b.dataset.id);save();setTimeout(packListsDlg,0)})},
+    packListDel:()=>{const l=packs().find(x=>x.id===b.dataset.id);ask('Delete this list?','“'+(l?l.name:'')+'” will be removed. Trips that already used it keep their items.','Delete',()=>{S.packs=packs().filter(x=>x.id!==b.dataset.id);save();packListsDlg();return false})},
     nearGo:()=>{const q=$('#nearQ').value.trim();if(q)nearSet(q)},
     nearMe:async()=>{const box=$('#near');box.innerHTML='<p class="note">Getting your location…</p>';try{const c=await here();let label='your location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=a.city||a.town||a.village||a.county||label}catch(e){}
       S.near={q:'',lat:+c.latitude.toFixed(4),lng:+c.longitude.toFixed(4),label};save();$('#nearQ').value='';loadNear(true);loadWx()}catch(e){box.innerHTML='<p class="note">Couldn’t get your location. Allow location for myTrip, or type a city instead.</p>'}},
     seasOpen:()=>seasOpen(b.dataset.k,+b.dataset.i),nearOpen:()=>nearDlg(NEAR.list[+b.dataset.i]),
-    estEdit:estDlg,dnEdit:dnDlg,homeEditS:()=>{dlg.close();if(trip()){S.cur=null;render()}S.home=null;save();loadWx();setTimeout(()=>{const q=$('#homeQ');if(q){q.scrollIntoView({block:'center'});q.focus()}},100)},signOut:signOutAsk,delAcct:deleteAcct,update:()=>checkUpdate(true),updNow:()=>doUpdate(b.dataset.v),updLater:()=>{sessionStorage.setItem('mtLater',b.dataset.v);dlg.close();toast('No problem. You can update any time from ⚙ Settings › Check for updates.',5000)},
+    estEdit:estDlg,dnEdit:dnDlg,homeEditS:()=>homeAreaDlg(),homeEditOld:()=>{dlg.close();if(trip()){S.cur=null;render()}S.home=null;save();loadWx();setTimeout(()=>{const q=$('#homeQ');if(q){q.scrollIntoView({block:'center'});q.focus()}},100)},signOut:signOutAsk,delAcct:deleteAcct,update:()=>checkUpdate(true),updNow:()=>doUpdate(b.dataset.v),updLater:()=>{sessionStorage.setItem('mtLater',b.dataset.v);dlg.close();toast('No problem. You can update any time from ⚙ Settings › Check for updates.',5000)},
     delAcct2:()=>ask('Are you sure?','All your trips and your account will be permanently deleted from this phone. This can’t be undone.','Yes, delete everything',wipeAll),dnSave:()=>{const v=form.querySelector('[name=dname]').value.trim();if(!v)return toast('Enter a display name');S.dname=v;save();render();toast('Name saved: '+possess(v)+' Trips')},ice:iceView,iceEdit,
     estDays:()=>{EDAYS=+b.dataset.n;const c=CURX.coordinates[0];estHTML({lat:c.lat,lng:c.lon}).then(h=>{const el=$('#est');if(el)el.innerHTML=h})},
     addWith:()=>{const el=form.querySelector('[name=with]');const l=parseWith(el.value);if(!l.includes(b.dataset.n))l.push(b.dataset.n);el.value=l.join(', ');el.dispatchEvent(new Event('input',{bubbles:true}));b.remove()},
     homeEdit:()=>{S.home=null;save();loadWx();setTimeout(()=>$('#homeQ')&&$('#homeQ').focus(),50)},
-    homeSet:async()=>{const q=$('#homeQ').value.trim();if(!q)return;try{const g=await geocode(q);if(!g)return toast('Couldn’t find that. Try a zip code or city.');S.home=g;save();loadWx();if(!S.near){S.near=g;save();loadNear(true)}}catch(e){toast('Couldn’t look that up. Check your connection.')}},
+    homeSetS:async()=>{const q=$('#hq').value.trim();if(!q){$('#hq').focus();return}try{const g=await geocode(q);if(!g)return toast('Couldn’t find that. Try a zip code or city.');homeSetS(g)}catch(e){toast('Couldn’t look that up. Check your connection.')}},
+    homeMeS:async()=>{try{const c=await here();let label='My location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=(a.city||a.town||a.village||a.county||label)+(a.state?', '+a.state:'')}catch(e){}homeSetS({lat:c.latitude,lng:c.longitude,label})}catch(e){toast('Couldn’t get your location.')}},
+    subBack:()=>dlg.close(),homeSet:async()=>{const q=$('#homeQ').value.trim();if(!q)return;try{const g=await geocode(q);if(!g)return toast('Couldn’t find that. Try a zip code or city.');S.home=g;save();loadWx();if(!S.near){S.near=g;save();loadNear(true)}}catch(e){toast('Couldn’t look that up. Check your connection.')}},
     homeMe:async()=>{try{const c=await here();let label='My location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=(a.city||a.town||a.village||a.county||label)+(a.state?', '+a.state:'')}catch(e){}
       S.home={q:'',lat:+c.latitude.toFixed(4),lng:+c.longitude.toFixed(4),label};save();loadWx();if(!S.near){S.near=S.home;save();loadNear(true)}}catch(e){toast('Couldn’t get your location. Type your zip code instead.')}},
     nearTrip:()=>{const d=form.dataset.dest,n=form.dataset.nm;startDlg({name:n,dest:d})},
@@ -1032,7 +1041,7 @@ $('#pane').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return
   else s[f]=v;
   const t=trip();t.stops.sort((a,b)=>a.s<b.s?-1:1);const d=s.s.slice(0,10);if(d<t.start)t.start=d;if(d>t.end)t.end=d;save();render()});
 $('#tripSel').addEventListener('change',e=>{if(e.target.value==='__new'){render();tripDlg();return}if(!e.target.value)return;S.cur=e.target.value;dayF='all';openStop=null;save();render(true)});
-$('#homeT').onclick=()=>{if(dlg.open)dlg.close();S.cur=null;dayF='all';openStop=null;tab='stops';save();render();scrollTo(0,0)};$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();$('#gearBtn').onclick=settingsDlg;
+$('#homeT').onclick=()=>{SUB=null;if(dlg.open)dlg.close();S.cur=null;dayF='all';openStop=null;tab='stops';save();render();scrollTo(0,0)};$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();$('#gearBtn').onclick=settingsDlg;
 $('#live').addEventListener('change',e=>{if(e.target.id==='curLive'){const t=liveTrip();t.live.cur=e.target.value;save();toast('New expenses will be in '+e.target.value);return}if(e.target.id!=='modeSel')return;const t=liveTrip();t.live.mode=e.target.value;S.lastMode=e.target.value;save();render();toast('Now travelling by '+MODES[e.target.value][0].toLowerCase())});
 
 function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.createElement('div');d.id='lock';
