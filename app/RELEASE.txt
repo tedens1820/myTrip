@@ -1,0 +1,1 @@
+Play Store build: signed release (upload key in GitHub secrets).
