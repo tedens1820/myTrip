@@ -147,7 +147,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.2';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.3';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -456,12 +456,19 @@ function settingsDlg(){const acc=CK?.w,ini=(S.dname||'?').trim().charAt(0).toUpp
   ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small></span></div>`:''}
   <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔑','Change password','','pwChange')+it('🧾','New recovery code','For when you forget your password','codeNew')+it('🚪','Sign out','','signOut'):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
   <div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
-  <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('⛽','Trip cost numbers','mpg, gas price, food, hotel','estEdit')}</div>
+  <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('🚗','People and car','People travelling and your car’s mpg','estEdit')}</div>
   <div class="sgrp"><div class="sgt">Backup</div>${it('⬇️','Download backup','Save to phone or send by email','backup')+it('⬆️','Restore backup','Load trips from a backup file','restore')}</div>
   <div class="sgrp"><div class="sgt">App</div>${it('⟳','Check for updates','Version '+APP_VER,'update')}<a class="sitem" href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener"><span class="sic">🔒</span><span><b>Privacy policy</b></span><span class="chev">›</span></a></div>
   ${acc?`<div class="sgrp">${it('🗑️','Delete account','Erase your account and all trips','delAcct',' red')}</div>`:''}
   <div class="acts"><button class="pri" value="cancel" formnovalidate>Done</button></div>`)}
 function dnDlg(){openDlg(`<h2>Display name</h2>${F('dname','Display name',S.dname||'','text','required placeholder="e.g. Jon"')}<p class="note">Your trips button will say “${esc(possess(S.dname||'Jon'))} Trips”.</p><div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save</button></div>`,fd=>{const v=fd.get('dname').trim();if(!v){toast('Enter a display name');return false}S.dname=v;save();render();toast('Saved')})}
+/* built-in typical prices (USD): gas per US gallon, mid-range hotel per night, food per person per day */
+const PR_US=Object.fromEntries('AL 2.85 115 40|AK 3.75 170 55|AZ 3.30 140 45|AR 2.80 105 38|CA 4.70 195 60|CO 3.10 155 50|CT 3.30 160 55|DE 3.10 140 48|DC 3.40 230 65|FL 3.15 170 50|GA 2.95 135 45|HI 4.60 300 70|ID 3.30 135 44|IL 3.45 160 52|IN 3.10 120 42|IA 2.95 115 40|KS 2.85 110 40|KY 2.95 115 40|LA 2.80 140 45|ME 3.25 165 50|MD 3.15 150 52|MA 3.20 210 60|MI 3.20 130 45|MN 3.05 130 46|MS 2.75 105 38|MO 2.85 120 42|MT 3.25 145 45|NE 2.95 110 40|NV 3.90 150 50|NH 3.10 160 50|NJ 3.10 170 55|NM 2.95 125 42|NY 3.25 220 62|NC 2.95 130 44|ND 2.95 110 40|OH 3.05 120 42|OK 2.75 105 38|OR 3.90 150 50|PA 3.35 140 48|RI 3.20 170 52|SC 2.85 140 44|SD 3.00 120 40|TN 2.85 135 44|TX 2.80 125 42|UT 3.25 135 44|VT 3.30 165 50|VA 3.00 140 46|WA 4.20 170 55|WV 3.10 110 40|WI 3.00 125 43|WY 3.05 135 42'.split('|').map(x=>{const a=x.split(' ');return['US-'+a[0],a.slice(1).map(Number)]}));
+const PR_CC=Object.fromEntries('US 3.15 140 46|IN 4.75 45 12|GB 6.90 140 45|CA 4.20 150 45|MX 4.10 80 22|AE 2.90 120 35|DE 7.00 120 40|FR 7.30 130 45|IT 7.50 120 40|ES 6.50 110 35|AU 4.60 140 45|NZ 6.00 130 45|JP 4.30 110 30|SG 7.50 180 35|IE 6.90 150 45|NL 8.00 150 45|CH 7.50 200 60|TH 4.00 50 15|PH 4.20 50 14|LK 4.80 50 12|NP 4.80 40 10|SA 2.30 110 30|QA 2.30 140 35|BR 5.50 70 20|ZA 5.00 80 20|KE 5.80 70 15|CN 4.60 70 20|KR 6.00 100 30|TR 5.80 70 20'.split('|').map(x=>{const a=x.split(' ');return[a[0],a.slice(1).map(Number)]}));
+const RG={};async function region(p){const k=(+p.lat).toFixed(2)+','+(+p.lng).toFixed(2);if(RG[k])return RG[k];
+  try{const r=await osm(`reverse?lat=${p.lat}&lon=${p.lng}&zoom=5&addressdetails=1`);const a=r.address||{};const cc=(a.country_code||'').toUpperCase();const st=a['ISO3166-2-lvl4']||'';
+    const v=PR_US[st]||PR_CC[cc]||[5,100,30];return RG[k]={name:cc==='US'&&a.state?a.state:(a.country||'this area'),gas:v[0],hotel:v[1],food:v[2],known:!!(PR_US[st]||PR_CC[cc])}}
+  catch(e){return{name:'the US average',gas:3.15,hotel:140,food:46,known:false}}}
 function paidAvg(){let c=0,q=0,n=0;for(const t of S.trips)for(const e of t.exp)if(e.cat==='Fuel'&&+e.qty>0){c+=hv(e,t);q+= +e.qty;n++}return{v:q?c/q:0,n}}
 const EST=()=>({people:S.lastPeople||1,food:35,hotel:120,...(S.est||{})});
 const RC={};async function route(a,b){const k=[a.lat,a.lng,b.lat,b.lng].join();if(RC[k])return RC[k];return RC[k]=await route0(a,b)}
@@ -469,9 +476,9 @@ async function route0(a,b){try{const r=await fetch(`https://router.project-osrm.
   if(j.code==='Ok'&&j.routes[0])return{km:j.routes[0].distance/1000,min:j.routes[0].duration/60,exact:true}}catch(e){}
   const k=km([a.lat,a.lng],[b.lat,b.lng])*1.25;return{km:k,min:k/80*60,exact:false}}
 async function estHTML(dest){if(!S.home)return'<p class="note">Set your home area at the top of the home screen to see the trip cost from there.</p>';
-  const [r,w]=await Promise.all([route(S.home,dest),getWx(dest.lat,dest.lng).catch(()=>null)]);const E=EST(),cur={cur:S.lastCur||'USD'};
-  const pa=paidAvg(),one=r.km/KU(),both=one*2,mpg=+V().rated||(U()==='mi'?25:10.6),price=+V().price||pa.v||(U()==='mi'?3.2:0.85),psrc=+V().price?'your setting':pa.v?'your average from '+pa.n+' fill-up'+(pa.n>1?'s':''):'typical price, set yours below',long=r.min>240,days=EDAYS||(long?2:1),nights=days>1?days-1:0,rooms=Math.ceil(E.people/2);
-  const gas=both/mpg*price,food=E.people*E.food*days,stay=nights*rooms*E.hotel,tot=gas+food+stay;const arr=new Date(Date.now()+r.min*6e4);
+  const [r,w,rd,rh]=await Promise.all([route(S.home,dest),getWx(dest.lat,dest.lng).catch(()=>null),region(dest),region(S.home)]);const E=EST(),cc=S.lastCur||'USD',cur={cur:cc};let fx=1;if(cc!=='USD'){try{fx=await getRate('USD',cc)}catch(e){fx=1;cur.cur='USD'}}
+  const pa=paidAvg(),one=r.km/KU(),both=one*2,mpg=+V().rated||(U()==='mi'?25:10.6),price=(rd.gas+rh.gas)/2*fx/(U()==='mi'?1:3.785),psrc=rd.name===rh.name?'typical in '+esc(rd.name):'typical between '+esc(rh.name)+' and '+esc(rd.name),long=r.min>240,days=EDAYS||(long?2:1),nights=days>1?days-1:0,rooms=Math.ceil(E.people/2);
+  const gas=both/mpg*price,food=E.people*rd.food*fx*days,stay=nights*rooms*rd.hotel*fx,tot=gas+food+stay;const arr=new Date(Date.now()+r.min*6e4);
   const row=(a,b,c)=>`<div class="exp"><span>${a}${c?' <span class="note">'+c+'</span>':''}</span><b>${b}</b></div>`;
   return`<h3 style="margin-top:14px">Trip from ${esc(S.home.label)}</h3>
   ${row('Distance',fmtD(one)+' each way',r.exact?'':'(about)')}${row('Drive time',dur(Math.round(r.min))+' each way')}
@@ -481,16 +488,14 @@ async function estHTML(dest){if(!S.home)return'<p class="note">Set your home are
   ${w&&days>1?row('Weather during your stay',w.daily.time.slice(0,Math.min(days,7)).map((t,i)=>wxc(w.daily.weather_code[i])[0]+deg(w.daily.temperature_2m_max[i])).join(' ')):''}
   <h3 style="margin-top:14px">How long?</h3><div class="quick dchips">${[1,2,3,4,5,7].map(n=>`<button type="button" class="chip${n===days?' on':''}" data-act="estDays" data-n="${n}">${n===1?'Day trip':n+' days'}</button>`).join('')}</div>
   <h3 style="margin-top:14px">Estimated cost <span class="note">round trip, ${E.people} ${E.people>1?'people':'person'}, ${days===1?'1 day':days+' days'}</span></h3>
-  ${row('Gas',money(gas,cur),fmtD(both)+' at '+mpg+' '+(U()==='mi'?'mpg':'km/L'))}${row('Gas price',money(price,cur)+' / '+(U()==='mi'?'gal':'liter'),psrc)}${row('Food',money(food,cur),days+' day'+(days>1?'s':''))}${row('Stay',money(stay,cur),nights?nights+' night'+(nights>1?'s':'')+(rooms>1?', '+rooms+' rooms':''):'day trip')}
+  ${row('Gas',money(gas,cur),fmtD(both)+' at '+mpg+' '+(U()==='mi'?'mpg':'km/L'))}${row('Gas price',money(price,cur)+' / '+(U()==='mi'?'gal':'liter'),psrc)}${row('Food',money(food,cur),money(rd.food*fx,cur)+' a person a day')}${row('Stay',money(stay,cur),nights?nights+' night'+(nights>1?'s':'')+(rooms>1?', '+rooms+' rooms':'')+' at '+money(rd.hotel*fx,cur):'day trip')}
   <div class="exp" style="font-size:17px"><span><b>Total</b></span><b>${money(tot,cur)}</b></div>${E.people>1?row('Per person',money(tot/E.people,cur)):''}
-  <button type="button" class="ghost" data-act="estEdit" style="padding-left:0">Change my numbers</button>`}
+  <p class="note" style="margin-top:6px">Gas, food and hotel are typical prices for ${esc(rd.name)}${rd.known?'':' (rough guess)'}, not live prices.</p><button type="button" class="ghost" data-act="estEdit" style="padding-left:0">Change people or car</button>`}
 let CURX=null,EDAYS=0;
-function estDlg(){const E=EST();openDlg(`<h2>Your trip numbers</h2><p class="note">Used for the cost estimates on places to visit.</p>
-  <div class="two"><div>${F('people','People travelling',E.people,'number','min="1" step="1"')}</div><div>${F('mpg','Car economy ('+(U()==='mi'?'mpg':'km/L')+')',V().rated||'','number','min="1" step="0.1" placeholder="'+(U()==='mi'?25:10.6)+'"')}</div></div>
-  <div class="two"><div>${F('gp','Gas price per '+(U()==='mi'?'gallon':'liter'),V().price||'','number','min="0" step="0.01" placeholder="'+(U()==='mi'?3.2:0.85)+'"')}</div><div>${F('food','Food per person per day',E.food,'number','min="0" step="1"')}</div></div>
-  ${F('hotel','Hotel per room per night',E.hotel,'number','min="0" step="1"')}
+function estDlg(){const E=EST();openDlg(`<h2>People and car</h2><p class="note">Gas, food and hotel prices are worked out for the place you pick.</p>
+  <div class="two"><div>${F('people','People travelling',E.people,'number','min="1" step="1" inputmode="numeric"')}</div><div>${F('mpg','Car economy ('+(U()==='mi'?'mpg':'km/L')+')',V().rated||'','number','min="1" step="0.1" placeholder="'+(U()==='mi'?25:10.6)+'"')}</div></div>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save</button></div>`,fd=>{
-    S.est={people:Math.max(1,+fd.get('people')||1),food:+fd.get('food')||0,hotel:+fd.get('hotel')||0};S.veh={...V(),rated:+fd.get('mpg')||V().rated||0,price:+fd.get('gp')||V().price||0};save();
+    S.est={...(S.est||{}),people:Math.max(1,+fd.get('people')||1)};S.lastPeople=S.est.people;S.veh={...V(),rated:+fd.get('mpg')||V().rated||0};save();
     if(CURX)setTimeout(()=>nearDlg(CURX),0)})}
 function visitsNear(lat,lng,r){const out=[];for(const t of S.trips){if(t.live)continue;const hit=t.stops.filter(s=>km([lat,lng],[s.lat,s.lng])<=r);if(hit.length)out.push({t,s:hit[0]})}
   return out.sort((a,b)=>a.s.s<b.s.s?1:-1)}
