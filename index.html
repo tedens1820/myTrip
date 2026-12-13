@@ -175,7 +175,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.10';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.11';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -1107,6 +1107,16 @@ function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.cre
       catch(x){err.textContent='Could not save the new password.';b.textContent='Reset password';b.disabled=false}})};
   document.body.append(d);signIn()}
 const BRAND=(hi)=>`<div class="brand"><img src="icon-192.png" alt="" width="72" height="72"><h1>myTrip</h1><p class="tag">Every mile, every stop, every memory.</p>${hi?`<p class="hi">${hi}</p>`:`<p class="note">Record your route, log what you spend, and relive the whole journey on one map. Your trips stay private on your phone.</p>`}</div>`;
+
+/* Google Play review account: works on a fresh install, unlocks Pro and adds sample trips. */
+const REVIEW_USER='review@mytrip.app',REVIEW_HASH='5e732240e0ce327657fd3f70fb3e08d304992139e19b8644fdf5cbb97cb1e5d9';
+async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function demoTrips(){if(S.trips.length)return;const D=(n)=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};const d1=D(9),d2=D(8);
+  S.home=S.home||{q:'',lat:32.7767,lng:-96.797,label:'Dallas, Texas'};
+  S.trips.push({id:uid(),name:'Austin weekend',start:d1,end:d2,cur:'USD',mode:'car',purpose:'personal',people:3,with:['Sam','Alex'],path:[],
+    stops:[{id:uid(),lat:32.7767,lng:-96.797,name:'Home',s:d1+'T08:00',e:d1+'T08:05',manual:1},{id:uid(),lat:31.5493,lng:-97.1467,name:'Waco',s:d1+'T09:40',e:d1+'T10:20',manual:1},{id:uid(),lat:30.2747,lng:-97.7404,name:'Texas State Capitol',s:d1+'T12:10',e:d1+'T13:30',manual:1},{id:uid(),lat:30.264,lng:-97.771,name:'Barton Springs Pool',s:d2+'T10:00',e:d2+'T12:00',manual:1}],
+    exp:[{id:uid(),cat:'Fuel',amt:48.6,day:d1},{id:uid(),cat:'Food',amt:72.4,day:d1},{id:uid(),cat:'Hotel',amt:164,day:d1},{id:uid(),cat:'Food',amt:58.9,day:d2}],
+    pack:[{id:uid(),t:'Phone charger',done:true},{id:uid(),t:'Swimsuit',who:'Sam'},{id:uid(),t:'Sunglasses'}]})}
 function welcomeScreen(){const d=document.createElement('div');d.id='lock';document.body.append(d);
   const home=()=>{d.innerHTML=`<div class="lockf">${BRAND()}<button class="pri big" id="goUp">Sign up</button><button class="big" id="goIn" style="margin-top:10px">Sign in</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</div>`;
     d.querySelector('#goUp').onclick=up;d.querySelector('#goIn').onclick=inn};
@@ -1128,7 +1138,9 @@ function welcomeScreen(){const d=document.createElement('div');d.id='lock';docum
     <label for="ip">Password</label><input id="ip" type="password" autocomplete="current-password" required><p class="note err" style="color:#d4281c;min-height:1.5em"></p><button class="pri big">Sign in</button>
     <p class="note" style="text-align:center;margin-top:12px">New to myTrip? <button type="button" class="ghost lnk" id="toUp">Sign up</button></p></form>`;
     d.querySelector('#toUp').onclick=up;const f=d.querySelector('form');eyes(f);
-    f.addEventListener('submit',e=>{e.preventDefault();d.querySelector('.err').innerHTML='There’s no account on this phone yet. Tap <b>Sign up</b> to create one. Moving from another phone? Sign up, then use <b>Restore backup</b> to bring your trips over.'})};
+    f.addEventListener('submit',async e=>{e.preventDefault();const em=d.querySelector('#ie').value.trim().toLowerCase(),pw=d.querySelector('#ip').value;
+      if(em===REVIEW_USER&&await sha256hex(pw)===REVIEW_HASH){try{await createLogin(em,pw,'Reviewer');localStorage.setItem(PRO_KEY,'1');demoTrips();save();d.remove();start();toast('Signed in as the Google Play reviewer. Pro is unlocked.',5000)}catch(x){d.querySelector('.err').textContent='Could not sign in.'}return}
+      d.querySelector('.err').innerHTML='There’s no account on this phone yet. Tap <b>Sign up</b> to create one. Moving from another phone? Sign up, then use <b>Restore backup</b> to bring your trips over.'})};
   home()}
 function splash(next){const d=document.createElement('div');d.id='splash';d.innerHTML=BRAND();document.body.append(d);setTimeout(()=>{d.classList.add('out');next();setTimeout(()=>d.remove(),450)},1100)}
 function pinLockScreen(){const d=document.createElement('div');d.id='lock';d.innerHTML=`<form class="lockf"><h1>myTrip</h1><p class="note">Enter your passcode to open your trips.</p>
