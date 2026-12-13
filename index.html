@@ -164,7 +164,7 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.5';
+const KEY='myTrip.v1';const APP_VER='2026.12.13.6';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -376,7 +376,7 @@ function render(fit){
 }
 const numberingCount=t=>Object.keys(numbering(t)).length;
 function homeHTML(){const lt=liveTrip();const nr=S.near||{};
-  return`<div class="home"><div class="hc1"><button class="icebtn" data-act="ice">🚑 Emergency info${ICE()&&ICE().name?'':' · set up'}</button>${lt?`<button class="pri see" data-act="openTrip" data-id="${esc(lt.id)}">Open the trip you’re recording</button>`:''}
+  return`<div class="home"><div class="hc1">${lt?`<button class="pri see" data-act="openTrip" data-id="${esc(lt.id)}">Open the trip you’re recording</button>`:''}
   <div id="wx"></div></div><div class="hc2"><h2>Places to visit</h2><p class="note">Type a zip code, city or country to see places worth a visit nearby.</p>
   <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input id="nearQ" aria-label="Zip code, city or country" placeholder="Zip code, city or country" value="${esc(nr.q||'')}" enterkeyhint="search" style="flex:1"><button class="pri" data-act="nearGo">Search</button></div>
   <button class="ghost" data-act="nearMe" style="margin-top:4px;padding-left:0">◎ Use my location</button>
