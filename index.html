@@ -149,10 +149,11 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 .pbrk{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:var(--mut);font-size:13px;white-space:nowrap}.pbrk:before,.pbrk:after{content:"";flex:1;border-top:2px dashed var(--line)}
 .addb{width:100%;margin-top:12px}dialog.page{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .tacts{display:flex;gap:2px;justify-content:flex-end;margin-top:4px}.tacts button{min-height:36px;padding:0 8px;font-size:16px}
+#backT{display:none;border:0;background:none;color:var(--acc);font:700 30px/1 Inter,sans-serif;padding:0 8px 4px 0;min-height:40px;margin-right:-4px}body.intrip #backT,body.pageopen #backT{display:block}
 </style>
 </head>
 <body>
-<header class="bar"><button id="homeT" aria-label="myTrip home">myTrip</button><select id="tripSel" aria-label="Choose trip"></select><button id="tripsBtn">My trips</button><button id="gearBtn" aria-label="Settings">⚙</button><button id="tripEdit">Edit</button></header>
+<header class="bar"><button id="backT" type="button" aria-label="Back">‹</button><button id="homeT" aria-label="myTrip home">myTrip</button><select id="tripSel" aria-label="Choose trip"></select><button id="tripsBtn">My trips</button><button id="gearBtn" aria-label="Settings">⚙</button><button id="tripEdit">Edit</button></header>
 <div class="app">
   <div id="map" role="region" aria-label="Trip map"></div>
   <div class="side">
@@ -180,7 +181,9 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const KEY='myTrip.v1';const APP_VER='2026.12.13.14';
+// Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
+if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
+const KEY='myTrip.v1';const APP_VER='2026.12.13.15';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -606,6 +609,16 @@ async function proBuy(){const P=IAP();if(!P){toast('Pro is available in the myTr
   catch(e){const m=String(e&&e.message||e);if(!/cancel/i.test(m))toast('Purchase didn’t go through. '+m.slice(0,80))}}
 async function proRestore(){const P=IAP();if(!P){toast('Open the Android app to restore Pro.');return}
   try{await P.restorePurchases().catch(()=>{});await proRefresh();if(isPro()){proDlg();toast('Pro restored')}else toast('No Pro purchase found on this Google account.')}catch(e){toast('Couldn’t reach Google Play. Try again.')}}
+
+/* ---------- Back navigation (header ‹ button, Android back, swipe back) ---------- */
+function goBack(){if(dlg.open&&!dlg.classList.contains('page')){dlg.close();return true}
+  if(dlg.open){if(SUB){dlg.close();return true}
+    if(PSTACK.length){const p=PSTACK.pop();NAVBACK=true;try{openDlg(PAGE+p.inner,p.ok,p.full?'full':undefined)}finally{NAVBACK=false}
+      const sm=$('#smap');if(sm&&trip()){sm.innerHTML='';sm.className='';setTimeout(()=>tripMap(trip()),60)}return true}
+    const wasSum=dlg.classList.contains('full');dlg.close();if(wasSum&&trip()&&TRIPFROM==='trips'){leaveTrip();tripsDlg()}return true}
+  if(trip()){const f=TRIPFROM;leaveTrip();if(f==='trips')tripsDlg();return true}
+  return false}
+function leaveTrip(){S.cur=null;dayF='all';openStop=null;tab='stops';TRIPFROM=null;save();render();scrollTo(0,0)}
 function settingsDlg(){SUB=null;setTimeout(()=>{dlg.dataset.pg='settings'},0);const acc=CK?.w,ini=(S.dname||'?').trim().charAt(0).toUpperCase();
   const it=(ic,t,sub,act,extra)=>`<button type="button" class="sitem${extra||''}" data-act="${act}"><span class="sic">${ic}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="chev">›</span></button>`;
   openDlg(PAGE+`<div class="shead"><h2>Settings</h2></div>
@@ -724,8 +737,8 @@ function helpHTML(){return`<div style="padding-top:12px"><h3>Get your Google Map
 /* ---------- dialogs ---------- */
 const dlg=$('#dlg'),form=$('#dlgForm');let onOK=null;
 const PAGE='<!--page-->';
-let SUB=null;const isModal=()=>{try{return dlg.matches(':modal')}catch(e){return !dlg.classList.contains('page')}};const MODAL='<!--modal-->';
-function openDlg(html,ok,cls){if(SUB&&!html.startsWith(MODAL)&&!html.startsWith(PAGE)&&cls!=='full')html=PAGE+html;if(SUB&&html.startsWith(PAGE)&&!html.includes('data-act="subBack"'))html=PAGE+'<button type="button" class="ghost subback" data-act="subBack">‹ Settings</button>'+html.slice(PAGE.length);dlg.dataset.pg='';const pg=html.startsWith(PAGE)||cls==='full';const wasPg=dlg.classList.contains('page');
+let SUB=null,PSTACK=[],NAVBACK=false,TRIPFROM=null;const isModal=()=>{try{return dlg.matches(':modal')}catch(e){return !dlg.classList.contains('page')}};const MODAL='<!--modal-->';
+function openDlg(html,ok,cls){if(SUB&&!html.startsWith(MODAL)&&!html.startsWith(PAGE)&&cls!=='full')html=PAGE+html;{const wasP=dlg.open&&dlg.classList.contains('page'),isP=html.startsWith(PAGE)||cls==='full';if(NAVBACK){}else if(wasP&&isP&&!SUB&&dlg.dataset.pg!=='settings')PSTACK.push({inner:form.innerHTML,ok:onOK,full:dlg.classList.contains('full')});else if(!wasP||!isP)PSTACK=[]}dlg.dataset.pg='';const pg=html.startsWith(PAGE)||cls==='full';const wasPg=dlg.classList.contains('page');
   if(dlg.open&&(pg!==wasPg||pg&&isModal())){dlg._swap=true;dlg.close();dlg._swap=false}
   form.innerHTML=html;eyes(form);onOK=ok;dlg.className=pg?'page'+(cls==='full'?' full':''):(cls||'');
   document.documentElement.style.setProperty('--hh',document.querySelector('header.bar').offsetHeight+'px');
@@ -993,7 +1006,7 @@ function tripMap(t){const el=document.getElementById('smap');if(!el)return;if(sm
   smap._pins={};
   t.stops.filter(s=>nums[s.id]).forEach(s=>{b.push([s.lat,s.lng]);const m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:`<div class="pin${s.manual?' m':''}">${nums[s.id]}</div>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(smap);m.bindTooltip(esc(s.name||'Unnamed place')+' · '+hm(s.s));smap._pins[s.id]=m});
   if(b.length)smap.fitBounds(b,{padding:[28,28],maxZoom:15});else smap.setView([20,0],2)}
-dlg.addEventListener('close',()=>{if(!dlg._swap)document.body.classList.remove('pageopen');if(!dlg._swap&&SUB&&dlg.dataset.pg!=='settings'){const f=SUB;setTimeout(()=>{if(!dlg.open&&SUB===f)f()},0)}if(smap){smap.remove();smap=null}});
+dlg.addEventListener('close',()=>{if(!dlg._swap&&!dlg.open)document.body.classList.remove('pageopen');if(!dlg._swap&&SUB&&dlg.dataset.pg!=='settings'){const f=SUB;setTimeout(()=>{if(!dlg.open&&SUB===f)f()},0)}if(smap){smap.remove();smap=null}});
 let watchId=null;
 function watch(){if(watchId!=null||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(p=>{const t=liveTrip();if(!t)return unwatch();if(p.coords.accuracy>200)return;const n=t.path.length;addPt(t,p.coords);if(t.path.length!==n){save();if(!dlg.open)drawMap()}},()=>{},{enableHighAccuracy:true,maximumAge:10000})}
 function unwatch(){if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null}
@@ -1065,7 +1078,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     combine:()=>{CSEL=new Set();tripsDlg('all',CSEL)},
     pickC:()=>{const id=b.dataset.id;if(S.trips.find(t=>t.id===id)?.live){toast('Stop that trip first, then you can combine it');return}CSEL.has(id)?CSEL.delete(id):CSEL.add(id);const y=dlg.querySelector('form').scrollTop;tripsDlg('all',CSEL);form.scrollTop=y},
     combineGo:()=>combineDlg([...CSEL]),
-    viewTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;tab='stops';save();dlg.close();render(true);summary(trip())},
+    viewTrip:()=>{TRIPFROM='trips';S.cur=b.dataset.id;dayF='all';openStop=null;tab='stops';save();dlg.close();render(true);summary(trip())},
     openTrip:()=>{S.cur=b.dataset.id;dayF='all';openStop=null;tab='stops';save();dlg.close();render(true);scrollTo(0,0)},
     search:async()=>{const q=$('#f_q').value.trim();if(!q)return;const box=$('#res');box.textContent='Searching…';
       try{const r=await osm('search?limit=6&q='+encodeURIComponent(q));box.innerHTML=r.length?r.map((x,i)=>`<button type="button" data-act="pickRes" data-i="${i}">${esc(x.display_name)}</button>`).join(''):'<p class="note">No matches</p>';box._r=r}catch(err){box.textContent='Search failed. Check your connection, or tap the map instead.'}},
@@ -1102,7 +1115,7 @@ $('#pane').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return
   else s[f]=v;
   const t=trip();t.stops.sort((a,b)=>a.s<b.s?-1:1);const d=s.s.slice(0,10);if(d<t.start)t.start=d;if(d>t.end)t.end=d;save();render()});
 $('#tripSel').addEventListener('change',e=>{if(e.target.value==='__new'){render();tripDlg();return}if(!e.target.value)return;S.cur=e.target.value;dayF='all';openStop=null;save();render(true)});
-$('#homeT').onclick=()=>{SUB=null;if(dlg.open)dlg.close();S.cur=null;dayF='all';openStop=null;tab='stops';save();render();scrollTo(0,0)};$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();$('#gearBtn').onclick=settingsDlg;
+$('#backT').onclick=()=>goBack();$('#homeT').onclick=()=>{SUB=null;PSTACK=[];TRIPFROM=null;if(dlg.open)dlg.close();S.cur=null;dayF='all';openStop=null;tab='stops';save();render();scrollTo(0,0)};$('#tripEdit').onclick=()=>trip()&&tripDlg(trip());$('#tripsBtn').onclick=()=>tripsDlg();$('#gearBtn').onclick=settingsDlg;
 $('#live').addEventListener('change',e=>{if(e.target.id==='curLive'){const t=liveTrip();t.live.cur=e.target.value;save();toast('New expenses will be in '+e.target.value);return}if(e.target.id!=='modeSel')return;const t=liveTrip();t.live.mode=e.target.value;S.lastMode=e.target.value;save();render();toast('Now travelling by '+MODES[e.target.value][0].toLowerCase())});
 
 function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.createElement('div');d.id='lock';
@@ -1218,8 +1231,8 @@ function codeDlg(code,lead){const txt=`myTrip recovery code\n\nSign in with: ${C
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(CK&&!liveTrip()&&hidAt&&Date.now()-hidAt>5*60e3)location.reload()});
 /* back button / back swipe: close sheet, leave trip, or ask before exiting */
 let exitAsk=false;
-function handleBack(){if(document.getElementById('lock'))return;if(dlg.open){exitAsk=false;dlg.close();return}
-  if(trip()){S.cur=null;dayF='all';openStop=null;tab='stops';save();render();scrollTo(0,0);return}
+function handleBack(){if(document.getElementById('lock'))return;if(dlg.open&&exitAsk){exitAsk=false;dlg.close();return}exitAsk=false;
+  if(goBack())return;
   exitAsk=true;openDlg(`<h2>Exit myTrip?</h2><p class="note">${liveTrip()?'Your trip keeps its stops and expenses. Open myTrip again to keep recording.':'Your trips are saved on this phone.'}</p><div class="acts"><button value="cancel" formnovalidate>Stay</button><button class="pri" value="ok">Exit</button></div>`,()=>{exitAsk=false;
     const A=window.Capacitor?.Plugins?.App;if(isNative()&&A)A.exitApp();else{leaving=true;history.go(-2)}})}
 let leaving=false;
