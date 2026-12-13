@@ -76,8 +76,9 @@ jobs:
               buildTypes { release { signingConfig signingConfigs.mytrip } }
           }
           EOF
-            ./gradlew --no-daemon assembleRelease
+            ./gradlew --no-daemon assembleRelease bundleRelease
             cp app/build/outputs/apk/release/app-release.apk ../../myTrip.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../../myTrip.aab
           else
             ./gradlew --no-daemon assembleDebug
             cp app/build/outputs/apk/debug/app-debug.apk ../../myTrip.apk
@@ -85,8 +86,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: myTrip-apk
-          path: myTrip.apk
+          name: myTrip-android
+          path: |
+            myTrip.apk
+            myTrip.aab
+          if-no-files-found: ignore
 
       - name: Publish to the "android" release
         env:
@@ -96,3 +100,5 @@ jobs:
             --title "myTrip for Android" \
             --notes "Download myTrip.apk on your Android phone and open it to install. The app always loads the latest myTrip, so you rarely need to reinstall."
           gh release upload android myTrip.apk --clobber
+          # The Play Store bundle (.aab) is built only when the signing secrets are set.
+          if [ -f myTrip.aab ]; then gh release upload android myTrip.aab --clobber; fi
