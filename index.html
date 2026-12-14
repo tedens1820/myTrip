@@ -190,7 +190,7 @@ details.more{margin-top:16px;border:1px solid var(--line);border-radius:14px;pad
 {
 // Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
 if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
-const KEY='myTrip.v1';const APP_VER='2026.12.14.4';
+const KEY='myTrip.v1';const APP_VER='2026.12.14.5';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -321,7 +321,9 @@ async function dkGet(make){const db=await dkDb();const tx=(m,f)=>new Promise((ok
 async function dkEnc(bytes){const k=await dkGet(true),iv=crypto.getRandomValues(new Uint8Array(12));return{iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes))}}
 async function dkDec(o){const k=await dkGet(false);if(!k)throw new Error('nokey');return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},k,ub64(o.ct)))}
 async function keepIn(){if(!CK||!CK.w||!CK.raw||CK.w.k)return;try{CK.w={...CK.w,d:await dkEnc(CK.raw)};await encSave()}catch(e){}}
-async function autoUnlock(){if(!ENC||ENC.enc!==2||!ENC.w||!ENC.w.d)return false;try{const raw=await dkDec(ENC.w.d);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null;return true}catch(e){return false}}
+async function autoUnlock(){const rs=sessionStorage.getItem('mtResume');sessionStorage.removeItem('mtResume');
+  if(rs&&ENC&&ENC.enc===2&&ENC.w){try{const raw=await dkDec(JSON.parse(rs));const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null;return true}catch(e){}}
+  if(!ENC||ENC.enc!==2||!ENC.w||!ENC.w.d)return false;try{const raw=await dkDec(ENC.w.d);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null;return true}catch(e){return false}}
 const PTK='myTrip.pinTries';
 async function pinUnlock(pin){const inner=JSON.parse(new TextDecoder().decode(await dkDec(ENC.w.k)));const raw=await unwrapRaw('pin\0'+pin,inner);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null}
 async function setPasscode(pin){const w={...CK.w};delete w.d;delete w.k;if(pin)w.k=await dkEnc(new TextEncoder().encode(JSON.stringify(await wrapRaw('pin\0'+pin,CK.raw))));CK.w=w;await encSave();localStorage.removeItem(PTK);if(!pin)await keepIn()}
@@ -658,7 +660,7 @@ async function checkUpdate(manual){try{const r=await fetch('version.json?t='+Dat
   if(j.v&&j.v!==APP_VER){if(!manual&&sessionStorage.getItem('mtLater')===j.v)return;openDlg(`<h2>🎉 Update available</h2><p class="note">A new version of myTrip is ready (${esc(j.v)}). Your trips stay as they are.</p>${(j.notes||[]).length?`<h3 style="margin-top:10px">What’s new</h3><ul class="notes">${j.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}
     <div class="acts"><button type="button" data-act="updLater" data-v="${esc(j.v)}">Cancel</button><button type="button" class="pri" data-act="updNow" data-v="${esc(j.v)}">Click to update now</button></div>`)}
   else if(manual)toast('You have the latest version ('+APP_VER+')')}catch(e){if(manual)toast('Couldn’t check for updates. Check your connection.')}}
-async function doUpdate(v){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v||Date.now()))}
+async function doUpdate(v){try{if(CK&&CK.w&&CK.raw){sessionStorage.setItem('mtResume',JSON.stringify(await dkEnc(CK.raw)));if(cloudOn())await Promise.race([syncForce().catch(()=>{}),new Promise(r=>setTimeout(r,4000))])}}catch(e){}try{if(window.caches)for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v||Date.now()))}
 function signOutAsk(){ask('Sign out?',(liveTrip()?'Your trip that is recording will pause until you sign back in. ':'')+(cloudOn()?'Your trips stay safely in your account. You’ll need your email and password to sign back in.':'Your trips stay safely on this phone. To get back in you’ll need your email and password, or your recovery code.'),'Sign out',()=>{signOutNow()})}
 function deleteAcct(){openDlg(`<h2>Delete your account?</h2><p>This erases <b>everything</b>: your account, all trips, expenses, receipt photos and emergency info, on this device and in the cloud. Afterwards you can sign up again with the same email.</p>
   <p class="note">Thinking of coming back? Download a backup first, then use <b>Restore backup</b> after you sign up again.</p>
