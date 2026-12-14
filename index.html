@@ -96,6 +96,7 @@ dialog h2{font-size:24px;margin-bottom:6px}
 .pin{width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;border:2px solid #fff;display:grid;place-items:center;font:800 12px Archivo,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .pin.m{background:var(--sky)}.pin.sel{transform:scale(1.35)}
 .picking #map{cursor:crosshair}
+.trial{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px;background:var(--card)}.trial .trt{display:flex;gap:8px;align-items:center}.trial .note{margin:6px 0 8px}.trial .row{display:flex;gap:8px;flex-wrap:wrap}.trial .row button{flex:1;white-space:nowrap;padding:0 10px}.trbar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.trbar i{display:block;height:100%;background:#2e7d32}.trial.warn{border-color:#f0a020;background:color-mix(in srgb,#f0a020 10%,var(--card))}.trial.warn .trbar i{background:#f0a020}.trial.end{border-color:#c0392b;background:color-mix(in srgb,#c0392b 8%,var(--card))}.trbig{font-size:64px;font-weight:800;text-align:center;line-height:1.1;margin:8px 0}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:2000;font-size:14px;max-width:90vw}
 .livebox{margin-top:12px;border-radius:14px;padding:12px;background:var(--acc);color:#fff}
 .livebox.paused{background:var(--sky)}
@@ -190,7 +191,7 @@ details.more{margin-top:16px;border:1px solid var(--line);border-radius:14px;pad
 {
 // Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
 if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
-const KEY='myTrip.v1';const APP_VER='2026.12.14.6';
+const KEY='myTrip.v1';const APP_VER='2026.12.14.7';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -249,7 +250,7 @@ async function setPin0(pin){if(!pin){CK=null;save();return}const salt=crypto.get
 const FB={key:'AIzaSyAUUStw14vjE81lPQ0HL5rUAfSS5FXjXP4',proj:'mytrip-f798f'};
 const FS='https://firestore.googleapis.com/v1/projects/'+FB.proj+'/databases/(default)/documents/';
 let CT=null,SYNCING=null,SYNCAGAIN=false,SYNCT=null,LASTSYNC=0,SYNCERR='';
-const NOSYNC=new Set(['trips','cur','near','profile','sync','cloud','noAcct','lastMode','lastPurp','lastCur','lastPeople']);
+const NOSYNC=new Set(['trialStart','trialSeen','trips','cur','near','profile','sync','cloud','noAcct','lastMode','lastPurp','lastCur','lastPeople']);
 const cloudOn=()=>!!(S.cloud&&S.cloud.uid);
 async function fbAuth(op,body){let r;try{r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+op+'?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){throw new Error('OFFLINE')}
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(((j.error||{}).message||'ERROR').split(' ')[0]);return j}
@@ -291,10 +292,11 @@ async function sync0(){const sy=S.sync=S.sync||{h:{},u:{}};const doc=await fs('G
     if(!dirty){if(!(id in m)&&t!==live){S.trips=S.trips.filter(x=>x!==t);delete sy.h[id];delete sy.u[id];got++}continue}
     if(t===live&&id in m&&now-(sy.u[id]||0)<300000&&!SYNCFORCE)continue;
     await cPutTrip(t,now);sy.h[id]=H[id];sy.u[id]=now;m[id]=now;mChg=true}
+  const rts=f.ts?+f.ts.integerValue:0;if(rts&&(!S.trialStart||rts<S.trialStart)){S.trialStart=rts;got++}if(S.trialStart&&rts!==S.trialStart)mChg=true;
   const P=profOf(),ph=hashS(P),pu=f.pu?+f.pu.integerValue:0;let pz=f.p?f.p.stringValue:null;
   if(pz&&pu>(sy.pu||0)&&(ph===sy.ph||!sy.ph)){const o=JSON.parse(await ungz(pz));if(sy.ph)for(const k of Object.keys(S))if(!NOSYNC.has(k))delete S[k];for(const k in o)if(!NOSYNC.has(k))S[k]=o[k];sy.ph=hashS(profOf());sy.pu=pu;got++}
   else if(ph!==sy.ph){pz=await gz(P);sy.ph=ph;sy.pu=now;mChg=true}
-  if(mChg)await fs('PATCH',uPath(),{fields:{m:{stringValue:JSON.stringify(m)},p:{stringValue:pz||await gz(P)},pu:{integerValue:String(sy.pu||now)},e:{stringValue:S.cloud.email}}});
+  if(mChg)await fs('PATCH',uPath(),{fields:{m:{stringValue:JSON.stringify(m)},p:{stringValue:pz||await gz(P)},pu:{integerValue:String(sy.pu||now)},e:{stringValue:S.cloud.email},...(S.trialStart?{ts:{integerValue:String(S.trialStart)}}:{})}});
   LASTSYNC=Date.now();save(true);if(got){const c=S.cur;if(c&&!S.trips.some(t=>t.id===c))S.cur=null;render()}return got}
 let SYNCFORCE=false;
 async function syncForce(){SYNCFORCE=true;try{return await syncNow()}finally{SYNCFORCE=false}}
@@ -673,7 +675,7 @@ function seasOpen(k,i){const x=(seasList(k)||[])[i],h=seasRef();nearDlg({title:x
 setInterval(()=>{const t=liveTrip();if(t&&t.gig){const e=$('.gtime');if(e)e.textContent=hrsTxt(gHours(t))}},30000);
 document.addEventListener('change',e=>{if(e.target.name==='kind'&&e.target.form){const g=e.target.value==='gig';const f=e.target.form;f.querySelector('#gigF').hidden=!g;f.querySelectorAll('.tripOnly').forEach(x=>x.hidden=g);f.querySelector('h2').textContent=g?'Start a shift':'Start a trip';const pb=f.querySelector('.acts .pri');if(pb)pb.textContent=g?'Start shift':'Start trip';return}if(e.target.id==='seasSel'){SEAS=e.target.value;const b=$('.seas');if(b)b.outerHTML=seasonHTML()}});
 function homeHTML(){const lt=liveTrip();const nr=S.near||{};
-  return`<div class="home"><div class="hc1">${lt?`<button class="pri see" data-act="openTrip" data-id="${esc(lt.id)}">Open the trip you’re recording</button>`:''}
+  return`<div class="home"><div class="hc1">${trialBanner()}${lt?`<button class="pri see" data-act="openTrip" data-id="${esc(lt.id)}">Open the trip you’re recording</button>`:''}
   <div id="wx"></div></div><div class="hc2"><div class="wtn"><h2>Where to Next?</h2><div class="wtnq"><input id="nearQ" aria-label="Zip code, city or country" placeholder="Zip code, city or country" value="${esc(nr.q||'')}" enterkeyhint="search"><button class="pri" data-act="nearGo" aria-label="Search"><span class="wl">Search</span><span class="ws">🔍</span></button><button class="ghost" data-act="nearMe" title="Use my location" aria-label="Use my location">◎</button></div></div><div id="nearLbl" class="nlbl">${nearLbl()}</div><div id="gpk"></div>
   ${seasonHTML()}
   <div id="near">${nr.lat?'<p class="note">Loading places…</p>':''}</div></div></div>`}
@@ -823,21 +825,38 @@ const PRO_ACTS={report:'Mileage report for taxes',repYear:'Mileage report for ta
 const IAP=()=>isNative()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NativePurchases;
 // Pro is sold in the Android app. The website stays fully open.
 // Older Android builds without the billing plugin keep everything unlocked.
-const isPro=()=>!isNative()||!IAP()||localStorage.getItem(PRO_KEY)==='1';
+const owned=()=>localStorage.getItem(PRO_KEY)==='1',TRIAL_D=14,DAYMS=864e5;
+const trialOn=()=>isNative()&&!!IAP()&&!owned();
+const trialLeft=()=>(S.trialStart||Date.now())+TRIAL_D*DAYMS-Date.now();
+const inTrial=()=>trialLeft()>0;
+const isPro=()=>!isNative()||!IAP()||owned()||inTrial();
+function trialTxt(){const l=trialLeft();if(l<=0)return'Your free trial has ended';const d=Math.ceil(l/DAYMS);if(d<=1){const h=Math.max(1,Math.ceil(l/36e5));return h+(h===1?' hour':' hours')+' left in your free trial'}return d+' days left in your free trial'}
+function trialBanner(){if(!trialOn())return'';const l=trialLeft(),d=Math.ceil(l/DAYMS),end=l<=0,warn=!end&&d<=3,pct=Math.max(0,Math.min(100,100*l/(TRIAL_D*DAYMS)));
+  return`<div class="trial${end?' end':warn?' warn':''}"><div class="trt"><span class="probadge">PRO</span><b>${end?'Free trial ended':trialTxt()}</b></div>
+  ${end?'<p class="note">Your trips are safe and still here. Pro features are locked. Get Pro once to unlock everything again.</p>':`<div class="trbar"><i style="width:${pct}%"></i></div><p class="note">Every Pro feature is unlocked until ${new Date(S.trialStart+TRIAL_D*DAYMS).toLocaleDateString(undefined,{month:'short',day:'numeric'})}.</p>`}
+  <div class="row"><button type="button" class="pri" data-act="proBuy">⭐ Get Pro ${esc(PRO_PRICE)}</button><button type="button" data-act="backup">⬇️ Back up data</button></div></div>`}
+function trialNag(){if(!trialOn())return;const l=trialLeft(),d=Math.ceil(l/DAYMS);if(l>0&&d>3)return;const k=l<=0?'end':'d'+d;if(S.trialSeen===k)return;S.trialSeen=k;save(true);
+  openDlg(PAGE+`<div class="proh"><span class="probadge">PRO</span><h2>${l<=0?'Your free trial has ended':'Only '+(d<=1?'1 day':d+' days')+' left'}</h2>
+  <div class="trbig">${l<=0?'0':d<=1?Math.max(1,Math.ceil(l/36e5))+'h':d}</div>
+  <p class="note">${l<=0?'Your trips, expenses and photos are safe. Mileage reports, combine trips, receipt scan, Timeline import, extra packing lists and gig predictions are now locked.':'After your trial, your trips stay here, but mileage reports, combine trips, receipt scan, Timeline import, extra packing lists and gig predictions will lock.'}</p></div>
+  <button type="button" class="pri big" style="margin-top:12px" data-act="proBuy">⭐ Get Pro for <span id="proPrice">${esc(PRO_PRICE)}</span>, one time</button>
+  <button type="button" style="width:100%;margin-top:8px" data-act="backup">⬇️ Back up my data</button>
+  <button type="button" class="ghost" style="width:100%;margin-top:6px" data-act="proRestore">I already bought Pro</button>
+  <p class="note" style="text-align:center;font-size:12px">One payment through Google Play. No subscription.</p>`)}
 const ownsPro=ps=>(ps||[]).some(p=>(p.productIdentifier===PRO_ID||(p.productIdentifiers||[]).includes(PRO_ID))&&(p.purchaseState==null||p.purchaseState==='PURCHASED'||p.purchaseState==='1'));
 async function proRefresh(){const P=IAP();if(!P)return;try{const {purchases}=await P.getPurchases({productType:'inapp'});const own=ownsPro(purchases);
-  if(own)localStorage.setItem(PRO_KEY,'1')}catch(e){}}
+  if(own&&!owned()){localStorage.setItem(PRO_KEY,'1');if(!trip()&&!dlg.open)render()}}catch(e){}}
 let PRO_PRICE='$4.99';
 async function proPrice(){const P=IAP();if(!P)return;try{const {products}=await P.getProducts({productIdentifiers:[PRO_ID],productType:'inapp'});if(products&&products[0]&&products[0].priceString){PRO_PRICE=products[0].priceString;const el=$('#proPrice');if(el)el.textContent=PRO_PRICE}}catch(e){}}
 function proDlg(why){proPrice();openDlg(PAGE+`<div class="proh"><span class="probadge">PRO</span><h2>myTrip Pro</h2><p class="note">${why?esc(why)+' is part of Pro. ':''}One payment, yours forever. No ads, no subscription.</p></div>
   <div class="sgrp"><div class="sgt">Free, always</div><ul class="prol"><li>Record unlimited trips on the map</li><li>Expenses and per-person split</li><li>Where to Next? place ideas, seasonal picks and weather</li><li>Trip cost estimates</li><li>Packing list in every trip, ${FREE_PACKS} saved lists</li><li>Emergency profile and backup</li></ul></div>
   <div class="sgrp"><div class="sgt">Pro adds</div><ul class="prol pro"><li>📄 Mileage report for taxes (PDF and spreadsheet)</li><li>🔗 Combine trips</li><li>🧾 Receipt scan</li><li>🗺️ Google Timeline import</li><li>🎒 Unlimited saved packing lists</li><li>✨ Every future Pro feature</li></ul></div>
-  ${isPro()?'<p class="been" style="margin-top:14px"><b>✓ You have Pro. Thank you!</b></p>':`<button type="button" class="pri big" style="margin-top:16px" data-act="proBuy">Get Pro for <span id="proPrice">${esc(PRO_PRICE)}</span></button>
+  ${owned()||!trialOn()&&isPro()?'<p class="been" style="margin-top:14px"><b>✓ You have Pro. Thank you!</b></p>':`${trialOn()?`<p class="been" style="margin-top:14px"><b>⏳ ${trialTxt()}.</b></p>`:''}<button type="button" class="pri big" style="margin-top:16px" data-act="proBuy">Get Pro for <span id="proPrice">${esc(PRO_PRICE)}</span></button>
   <button type="button" class="ghost" style="width:100%;margin-top:6px" data-act="proRestore">Restore purchase</button>
   <p class="note" style="text-align:center;font-size:12px">One-time payment through Google Play.</p>`}`)}
 async function proBuy(){const P=IAP();if(!P){toast('Pro is available in the myTrip Android app from Google Play.');return}
   try{const r=await P.purchaseProduct({productIdentifier:PRO_ID,productType:'inapp',quantity:1});
-    if(r&&(r.purchaseState==null||r.purchaseState==='PURCHASED'||r.purchaseState==='1')){localStorage.setItem(PRO_KEY,'1');proDlg();toast('🎉 Welcome to myTrip Pro!')}
+    if(r&&(r.purchaseState==null||r.purchaseState==='PURCHASED'||r.purchaseState==='1')){localStorage.setItem(PRO_KEY,'1');render();proDlg();toast('🎉 Welcome to myTrip Pro! Everything is unlocked.')}
     else if(r&&(r.purchaseState==='PENDING'||r.purchaseState==='2'))toast('Your payment is pending. Pro unlocks as soon as Google Play confirms it.');
     else await proRefresh(),isPro()&&proDlg()}
   catch(e){const m=String(e&&e.message||e);if(!/cancel/i.test(m))toast('Purchase didn’t go through. '+m.slice(0,80))}}
@@ -858,7 +877,7 @@ function settingsDlg(){SUB=null;setTimeout(()=>{dlg.dataset.pg='settings'},0);co
   openDlg(PAGE+`<div class="shead"><h2>Settings</h2></div>
   ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small>${cloudOn()?`<small class="synl">☁️ ${esc(syncLine())}</small>`:''}</span></div>`:''}
   <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔢','Passcode lock',CK.w.k?'On · 4-digit code when myTrip opens':'Off · you stay signed in','pcSet')+it('🔑','Change password','','pwChange')+(cloudOn()?it('☁️','Sync now',esc(syncLine()),'syncGo'):it('🧾','New recovery code','For when you forget your password','codeNew')+it('☁️','Turn on sync','Use this account on all your devices','syncOn')):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
-  ${isNative()?`<div class="sgrp"><div class="sgt">myTrip Pro</div>${it('⭐',isPro()?'Pro unlocked':'Get myTrip Pro',isPro()?'Thank you for your support!':'One-time '+esc(PRO_PRICE)+' · reports, combine trips, receipt scan and more','pro')}</div>`:''}<div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
+  ${isNative()?`<div class="sgrp"><div class="sgt">myTrip Pro</div>${it('⭐',owned()?'Pro unlocked':'Get myTrip Pro',owned()?'Thank you for your support!':(trialOn()?trialTxt()+' · ':'')+'One-time '+esc(PRO_PRICE)+' · reports, combine trips, receipt scan and more','pro')}</div>`:''}<div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
   <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('🚗','People and car','People travelling and your car’s mpg','estEdit')+it('💵','Gig earnings','DoorDash, Uber, Lyft and more','gigRep')+it('🎒','Packing lists',packs().length+' saved list'+(packs().length===1?'':'s'),'packLists')}</div>
   <div class="sgrp"><div class="sgt">Backup</div>${it('⬇️','Download backup','Save to phone or send by email','backup')+it('⬆️','Restore backup','Load trips from a backup file','restore')}</div>
   <div class="sgrp"><div class="sgt">App</div>${it('⟳','Check for updates','Version '+APP_VER,'update')}<a class="sitem" href="https://tedens1820.github.io/myTrip/privacy.html" target="_blank" rel="noopener"><span class="sic">🔒</span><span><b>Privacy policy</b></span><span class="chev">›</span></a></div>
@@ -1529,7 +1548,7 @@ function backSetup(){const A=window.Capacitor?.Plugins?.App;
   if(isNative()&&A&&A.addListener){A.addListener('backButton',()=>handleBack());return}
   try{history.pushState({mt:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({mt:1},'');handleBack()})}catch(e){}}
 backSetup();
-function start(){setTimeout(()=>checkUpdate(false),1500);syncStart();keepIn();proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
+function start(){if(!S.trialStart){S.trialStart=Date.now();save(true)}setTimeout(()=>{if(!dlg.open)trialNag()},2200);setTimeout(()=>checkUpdate(false),1500);syncStart();keepIn();proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 splash(async()=>{if(ENC){if(await autoUnlock())start();else lockScreen()}else if(!S.noAcct)welcomeScreen();else start()});
