@@ -190,7 +190,7 @@ details.more{margin-top:16px;border:1px solid var(--line);border-radius:14px;pad
 {
 // Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
 if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
-const KEY='myTrip.v1';const APP_VER='2026.12.14.1';
+const KEY='myTrip.v1';const APP_VER='2026.12.14.2';
 const CATS=['Fuel','Food','Drinks','Parking','Tolls','Transport','Stay','Tickets','Shopping','Other'];
 const CURS=[['USD','US dollar'],['EUR','Euro'],['GBP','British pound'],['INR','Indian rupee'],['CAD','Canadian dollar'],['MXN','Mexican peso'],['AUD','Australian dollar'],['NZD','New Zealand dollar'],['AED','UAE dirham'],['SAR','Saudi riyal'],['QAR','Qatari riyal'],['KWD','Kuwaiti dinar'],['OMR','Omani rial'],['BHD','Bahraini dinar'],['SGD','Singapore dollar'],['MYR','Malaysian ringgit'],['THB','Thai baht'],['JPY','Japanese yen'],['CNY','Chinese yuan'],['HKD','Hong Kong dollar'],['KRW','South Korean won'],['PHP','Philippine peso'],['IDR','Indonesian rupiah'],['LKR','Sri Lankan rupee'],['CHF','Swiss franc'],['SEK','Swedish krona'],['NOK','Norwegian krone'],['DKK','Danish krone'],['PLN','Polish zloty'],['TRY','Turkish lira'],['ZAR','South African rand'],['BRL','Brazilian real'],['NGN','Nigerian naira'],['KES','Kenyan shilling']];
 const hv=(e,t)=>(+e.amt||0)*((e.cur&&e.cur!==t.cur)?(+e.rate||0):1);
@@ -311,9 +311,27 @@ function linkAsk(email){openDlg(MODAL+`<h2>Link this device</h2><p class="note">
     fbSignIn(email,pw).then(async()=>{await setPassword(pw);save(true);await syncForce();toast('☁️ Linked. Your trips now sync.')},e=>{toast(cloudMsg(e.message));setTimeout(()=>linkAsk(email),300)})})}
 async function cloudWipe(){const d=await fs('GET',uPath());const ids=Object.keys(d&&d.fields&&d.fields.m?JSON.parse(d.fields.m.stringValue):{});
   for(const id of ids)await cDelTrip(id);await fs('DELETE',uPath());await fbAuth('delete',{idToken:await fbTok()})}
-const syncLine=()=>!cloudOn()?'':SYNCERR?(SYNCERR==='OFFLINE'?'Offline. Will sync when you’re back online':'Sync problem. Tap to try again'):LASTSYNC?'Synced '+agoTxt(LASTSYNC):'Syncing…';
+const syncLine=()=>!cloudOn()?'':SYNCERR?(/REFRESH|TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED/.test(SYNCERR)?'Sign out and back in to keep syncing':SYNCERR==='OFFLINE'?'Offline. Will sync when you’re back online':'Sync problem. Tap to try again'):LASTSYNC?'Synced '+agoTxt(LASTSYNC):'Syncing…';
 const agoTxt=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
 const pubS=()=>{const o={...S};delete o.cloud;delete o.sync;return o};
+/* Stay signed in + optional 4-digit passcode. The data key is wrapped with a non-extractable device key kept in IndexedDB. */
+function dkDb(){return new Promise((ok,no)=>{const r=indexedDB.open('mytrip-dk',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function dkGet(make){const db=await dkDb();const tx=(m,f)=>new Promise((ok,no)=>{const q=f(db.transaction('k',m).objectStore('k'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+  let k=await tx('readonly',s=>s.get('dk'));if(!k&&make){k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await tx('readwrite',s=>s.put(k,'dk'))}return k||null}
+async function dkEnc(bytes){const k=await dkGet(true),iv=crypto.getRandomValues(new Uint8Array(12));return{iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes))}}
+async function dkDec(o){const k=await dkGet(false);if(!k)throw new Error('nokey');return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},k,ub64(o.ct)))}
+async function keepIn(){if(!CK||!CK.w||!CK.raw||CK.w.k)return;try{CK.w={...CK.w,d:await dkEnc(CK.raw)};await encSave()}catch(e){}}
+async function autoUnlock(){if(!ENC||ENC.enc!==2||!ENC.w||!ENC.w.d)return false;try{const raw=await dkDec(ENC.w.d);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null;return true}catch(e){return false}}
+const PTK='myTrip.pinTries';
+async function pinUnlock(pin){const inner=JSON.parse(new TextDecoder().decode(await dkDec(ENC.w.k)));const raw=await unwrapRaw('pin\0'+pin,inner);const key=await importRaw(raw);S=await openData(key);CK={key,raw,user:ENC.user,w:ENC.w};ENC=null}
+async function setPasscode(pin){const w={...CK.w};delete w.d;delete w.k;if(pin)w.k=await dkEnc(new TextEncoder().encode(JSON.stringify(await wrapRaw('pin\0'+pin,CK.raw))));CK.w=w;await encSave();localStorage.removeItem(PTK);if(!pin)await keepIn()}
+async function signOutNow(){if(CK&&CK.w){const w={...CK.w};delete w.d;delete w.k;CK.w=w;try{await encSave()}catch(e){}}if(cloudOn())try{await syncForce()}catch(e){}location.reload()}
+function passcodeDlg(){const on=!!(CK.w&&CK.w.k);
+  openDlg(`<h2>Passcode lock</h2><p class="note">${on?'myTrip asks for your 4-digit passcode each time it opens on this device.':'Right now myTrip keeps you signed in on this device. Add a 4-digit passcode if you want it locked when someone else picks up your phone.'} On a new device, or after you sign out, you still sign in with your email and password.</p>
+  ${F('pc1',on?'New 4-digit passcode':'4-digit passcode','','password','inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"')}${F('pc2','Type it again','','password','inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"')}
+  <div class="acts">${on?'<button type="button" class="danger" data-act="pcOff" style="margin-right:auto">Turn off</button>':''}<button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${on?'Change passcode':'Turn on'}</button></div>`,fd=>{
+    const a=fd.get('pc1'),b=fd.get('pc2');if(!/^\d{4}$/.test(a)){toast('Use exactly 4 digits');return false}if(a!==b){toast('The two passcodes don’t match');return false}
+    setPasscode(a).then(()=>{toast('🔒 Passcode lock is on');if(SUB||dlg.dataset.pg)settingsDlg()},()=>toast('Could not set the passcode'))})}
 let tab='stops',dayF='all',openStop=null,picking=null;
 const trip=()=>S.trips.find(t=>t.id===S.cur);
 const U=()=>S.units||'mi';const V=()=>S.veh||{};
@@ -613,7 +631,7 @@ async function checkUpdate(manual){try{const r=await fetch('version.json?t='+Dat
     <div class="acts"><button type="button" data-act="updLater" data-v="${esc(j.v)}">Cancel</button><button type="button" class="pri" data-act="updNow" data-v="${esc(j.v)}">Click to update now</button></div>`)}
   else if(manual)toast('You have the latest version ('+APP_VER+')')}catch(e){if(manual)toast('Couldn’t check for updates. Check your connection.')}}
 async function doUpdate(v){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k)}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v||Date.now()))}
-function signOutAsk(){ask('Sign out?',(liveTrip()?'Your trip that is recording will pause until you sign back in. ':'')+(cloudOn()?'Your trips stay safely in your account. Sign back in with your email and password.':'Your trips stay safely on this phone. To get back in you’ll need your email and password, or your recovery code.'),'Sign out',()=>location.reload())}
+function signOutAsk(){ask('Sign out?',(liveTrip()?'Your trip that is recording will pause until you sign back in. ':'')+(cloudOn()?'Your trips stay safely in your account. You’ll need your email and password to sign back in.':'Your trips stay safely on this phone. To get back in you’ll need your email and password, or your recovery code.'),'Sign out',()=>{signOutNow()})}
 function deleteAcct(){openDlg(`<h2>Delete your account?</h2><p>This erases <b>everything</b>: your account, all trips, expenses, receipt photos and emergency info, on this device and in the cloud. Afterwards you can sign up again with the same email.</p>
   <p class="note">Thinking of coming back? Download a backup first, then use <b>Restore backup</b> after you sign up again.</p>
   <button type="button" data-act="backup" style="width:100%;margin-top:6px">⬇️ Download backup first</button>
@@ -699,7 +717,7 @@ function settingsDlg(){SUB=null;setTimeout(()=>{dlg.dataset.pg='settings'},0);co
   const it=(ic,t,sub,act,extra)=>`<button type="button" class="sitem${extra||''}" data-act="${act}"><span class="sic">${ic}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="chev">›</span></button>`;
   openDlg(PAGE+`<div class="shead"><h2>Settings</h2></div>
   ${acc?`<div class="acard"><span class="av">${esc(ini)}</span><span><b>${esc(S.dname||'')}</b><small>${esc(CK.user)}</small>${cloudOn()?`<small class="synl">☁️ ${esc(syncLine())}</small>`:''}</span></div>`:''}
-  <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔑','Change password','','pwChange')+(cloudOn()?it('☁️','Sync now',esc(syncLine()),'syncGo'):it('🧾','New recovery code','For when you forget your password','codeNew')+it('☁️','Turn on sync','Use this account on all your devices','syncOn')):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
+  <div class="sgrp"><div class="sgt">Account</div>${acc?it('✏️','Display name',esc(possess(S.dname||''))+' Trips','dnEdit')+it('🔢','Passcode lock',CK.w.k?'On · 4-digit code when myTrip opens':'Off · you stay signed in','pcSet')+it('🔑','Change password','','pwChange')+(cloudOn()?it('☁️','Sync now',esc(syncLine()),'syncGo'):it('🧾','New recovery code','For when you forget your password','codeNew')+it('☁️','Turn on sync','Use this account on all your devices','syncOn')):it('👤',CK?'Switch to an account':'Create an account','Email and password for this phone','pinSet')}</div>
   ${isNative()?`<div class="sgrp"><div class="sgt">myTrip Pro</div>${it('⭐',isPro()?'Pro unlocked':'Get myTrip Pro',isPro()?'Thank you for your support!':'One-time '+esc(PRO_PRICE)+' · reports, combine trips, receipt scan and more','pro')}</div>`:''}<div class="sgrp"><div class="sgt">Safety</div>${it('🚑','Emergency profile','Health info and contacts for first responders','iceEdit')}</div>
   <div class="sgrp"><div class="sgt">Trips</div>${it('🏠','Home area',S.home?esc(S.home.label):'Not set','homeEditS')+it('🚗','People and car','People travelling and your car’s mpg','estEdit')+it('🎒','Packing lists',packs().length+' saved list'+(packs().length===1?'':'s'),'packLists')}</div>
   <div class="sgrp"><div class="sgt">Backup</div>${it('⬇️','Download backup','Save to phone or send by email','backup')+it('⬆️','Restore backup','Load trips from a backup file','restore')}</div>
@@ -1172,6 +1190,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     pinOff:()=>{const w=CK?.w;ask(w?'Delete your account?':'Turn off the passcode lock?',w?'Your trips stay on this phone, but anyone using it will be able to open myTrip and they will be stored unencrypted.':'Anyone using this phone will be able to open myTrip, and trips will be stored unencrypted.',w?'Delete account':'Turn off lock',()=>{if(w)S.noAcct=true;setPin('');toast(w?'Account deleted. Trips kept on this phone.':'Passcode lock is off')})},
     logout:signOutAsk,
     pwChange:pwDlg,
+    pcSet:passcodeDlg,pcOff:()=>{dlg.close();setPasscode('').then(()=>{toast('Passcode lock is off. You stay signed in on this device.');settingsDlg()},()=>toast('Could not turn it off'))},
     syncGo:()=>{toast('Syncing…');syncForce().then(()=>{toast('☁️ All synced');if(dlg.dataset.pg==='settings')settingsDlg()},e=>toast(cloudMsg(e.message)))},
     syncOn:()=>{dlg.close();openDlg(MODAL+`<h2>Turn on sync</h2><p class="note">Type your password to link <b>${esc(CK.user)}</b> to the cloud. Then sign in with the same email on any device and your trips follow you.</p>${F('sp','Password','','password','autocomplete="current-password" required')}<div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Turn on</button></div>`,fd=>{const pw=fd.get('sp');login0check(pw).then(ok=>{if(!ok)return toast('That password isn’t right');cloudLink(CK.user,pw)})})},
     pwReset:()=>fbAuth('sendOobCode',{requestType:'PASSWORD_RESET',email:b.dataset.em}).then(()=>toast('Reset link sent to '+b.dataset.em),e=>toast(cloudMsg(e.message))),
@@ -1207,6 +1226,16 @@ $('#backT').onclick=()=>goBack();$('#homeT').onclick=()=>{SUB=null;PSTACK=[];TRI
 $('#live').addEventListener('change',e=>{if(e.target.id==='curLive'){const t=liveTrip();t.live.cur=e.target.value;save();toast('New expenses will be in '+e.target.value);return}if(e.target.id!=='modeSel')return;const t=liveTrip();t.live.mode=e.target.value;S.lastMode=e.target.value;save();render();toast('Now travelling by '+MODES[e.target.value][0].toLowerCase())});
 
 function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.createElement('div');d.id='lock';
+  const pcode=()=>{d.innerHTML=`<form class="lockf" autocomplete="off">${BRAND(ENC.dn?'Welcome back, '+esc(ENC.dn)+'!':'')}<h2 class="lockh" style="text-align:center">Enter your passcode</h2>
+  <input id="pcIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="4-digit passcode" style="font-size:28px;text-align:center;letter-spacing:.5em;margin-top:10px">
+  <p class="note err" style="color:#d4281c;min-height:1.5em;text-align:center"></p><button class="pri" style="width:100%;min-height:52px">Unlock</button>
+  <button type="button" class="ghost" id="usePw" style="width:100%;margin-top:8px">Use email and password instead</button>${ICE()?'<button type="button" class="icebtn" data-act="ice" style="margin-top:18px">🚑 Emergency info</button>':''}</form>`;
+    const f=d.querySelector('form'),inp=d.querySelector('#pcIn'),err=d.querySelector('.err');setTimeout(()=>inp.focus(),50);d.querySelector('#usePw').onclick=signIn;
+    const go=async()=>{const v=inp.value;if(!/^\d{4}$/.test(v)){err.textContent='Enter your 4 digits.';return}
+      try{await pinUnlock(v);localStorage.removeItem(PTK);d.remove();start()}catch(x){const n=(+localStorage.getItem(PTK)||0)+1;localStorage.setItem(PTK,n);inp.value='';
+        if(n>=5){localStorage.removeItem(PTK);try{const w={...ENC.w};delete w.k;ENC.w=w;const raw=JSON.parse(localStorage.getItem(KEY));raw.w=w;localStorage.setItem(KEY,JSON.stringify(raw))}catch(e){}signIn();d.querySelector('.err').textContent='Too many wrong passcodes. Sign in with your email and password.'}
+        else err.textContent='Wrong passcode. '+(5-n)+' tries left.'}};
+    inp.addEventListener('input',()=>{inp.value=inp.value.replace(/\D/g,'').slice(0,4);if(inp.value.length===4)go()});f.addEventListener('submit',e=>{e.preventDefault();go()})};
   const em=okEmail(ENC.user);
   const signIn=()=>{d.innerHTML=`<form class="lockf" autocomplete="on">${BRAND(ENC.dn?'Welcome back, '+esc(ENC.dn)+'!':'')}<h2 class="lockh">Sign in</h2>
   <label for="lu">${em?'Email':'Username or email'}</label><input id="lu" type="${em?'email':'text'}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -1249,7 +1278,7 @@ function lockScreen(){if(ENC.enc!==2)return pinLockScreen();const d=document.cre
       try{await recoverLogin(d.querySelector('#rc').value)}catch(x){err.textContent='That recovery code isn’t right. Check it and try again.';b.textContent='Reset password';b.disabled=false;return}
       try{await setPassword(p1);const code=await resetCode();d.remove();start();codeDlg(code,'Password reset. You sign in with '+CK.user+'. Your old recovery code has been used, so here is a new one.')}
       catch(x){err.textContent='Could not save the new password.';b.textContent='Reset password';b.disabled=false}})};
-  document.body.append(d);signIn()}
+  document.body.append(d);if(ENC.w&&ENC.w.k)pcode();else signIn()}
 const BRAND=(hi)=>`<div class="brand"><img src="icon-192.png" alt="" width="72" height="72"><h1>myTrip</h1><p class="tag">Every mile, every stop, every memory.</p>${hi?`<p class="hi">${hi}</p>`:`<p class="note">Record your route, log what you spend, and relive the whole journey on one map. One account on all your devices, and your trips stay private.</p>`}</div>`;
 
 /* Google Play review account: works on a fresh install, unlocks Pro and adds sample trips. */
@@ -1349,10 +1378,10 @@ function backSetup(){const A=window.Capacitor?.Plugins?.App;
   if(isNative()&&A&&A.addListener){A.addListener('backButton',()=>handleBack());return}
   try{history.pushState({mt:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({mt:1},'');handleBack()})}catch(e){}}
 backSetup();
-function start(){setTimeout(()=>checkUpdate(false),1500);syncStart();proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
+function start(){setTimeout(()=>checkUpdate(false),1500);syncStart();keepIn();proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
-splash(()=>{if(ENC)lockScreen();else if(!S.noAcct)welcomeScreen();else start()});
+splash(async()=>{if(ENC){if(await autoUnlock())start();else lockScreen()}else if(!S.noAcct)welcomeScreen();else start()});
 }
 </script>
 </body>
