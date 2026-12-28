@@ -45,7 +45,7 @@ header.bar{position:sticky;top:0;z-index:950;background:var(--bg);padding:8px 12
 header.bar select{flex:1;font-weight:700;border:0;padding-left:2px;font-family:Archivo,Inter,sans-serif;font-size:18px;background:transparent}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .top select{flex:1;font-weight:600}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.stats{overflow-x:clip;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
 .stat b{display:block;font:800 clamp(18px,2.2vw,24px)/1.1 Archivo,sans-serif;white-space:nowrap}
 .stat span{font-size:13px;color:var(--mut)}
 .tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:61px;z-index:900;background:var(--bg)}
@@ -170,6 +170,8 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 .rpcard{display:flex;gap:14px;align-items:center;background:#16181b;color:#fff;border-radius:18px;padding:12px;margin:16px 0}:root[data-theme=dark] .rpcard{background:#262c33}.rpcard svg{width:84px;flex:none}.rpcard>div{flex:1}.rpcard b{font:800 20px/1.15 Archivo,Inter,sans-serif}.rpcard p{margin:5px 0 12px;font-size:14px;line-height:1.4;color:#c3cad1}.rpcard button{width:100%}
 .rpv{position:relative;background:#16181b;border-radius:18px;margin-top:12px;padding:12px;display:grid;place-items:center}.rpv canvas{display:block;height:min(56vh,520px);aspect-ratio:9/16;border-radius:12px;background:#1c2a37}#rpP{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;border-radius:18px;display:grid;place-items:center}#rpP[hidden]{display:none}#rpP span{width:66px;height:66px;border-radius:50%;background:#fff;color:#ff5a1f;display:grid;place-items:center;font-size:26px;padding-left:5px}#rpP.on span{opacity:0}
 .rpsw{width:100%;display:flex;justify-content:space-between;align-items:center;gap:14px;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 0;min-height:60px}.rpsw b{display:block;font-weight:600}.rpsw small{color:var(--mut);font-size:14px;font-weight:400}.rpsw i{flex:none;width:48px;height:28px;border-radius:99px;background:#8b949e;position:relative}.rpsw i:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff}.rpsw[aria-checked=true] i{background:var(--acc)}.rpsw[aria-checked=true] i:after{inset-inline-start:23px}
+.rccard{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:18px;padding:14px;margin:16px 0}.rccard>span{font-size:30px}.rccard>div{flex:1}.rccard b{font:800 18px/1.2 Archivo,Inter,sans-serif}.rccard p{margin:4px 0 10px;font-size:14px;line-height:1.4;color:var(--mut)}.rccard button{width:100%}
+.rccmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.rccmp b{display:block;font:800 24px/1.1 Archivo,Inter,sans-serif}.rccmp span{color:var(--mut);font-size:13px}
 .addb{width:100%;margin-top:12px}dialog.page{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .tacts{display:flex;gap:2px;justify-content:flex-end;margin-top:4px}.tacts button{min-height:36px;padding:0 8px;font-size:16px}
 #backT{display:none;border:0;background:none;color:var(--acc);font:700 30px/1 Inter,sans-serif;padding:0 8px 4px 0;min-height:40px;margin-right:-4px}body.intrip #backT,body.pageopen #backT{display:block}
@@ -213,7 +215,7 @@ details.more{margin-top:16px;border:1px solid var(--line);border-radius:14px;pad
 {
 // Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
 if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
-const KEY='myTrip.v1';const APP_VER='2026.12.28.1';
+const KEY='myTrip.v1';const APP_VER='2026.12.28.2';
 // ---- Languages: translates the screen as it is drawn; translations live in lang/xx.json ----
 const LANGS=[['ar','العربية','Arabic'],['zh','简体中文','Chinese'],['en','English','English'],['fr','Français','French'],['de','Deutsch','German'],['hi','हिन्दी','Hindi'],['pt','Português','Portuguese'],['es','Español','Spanish'],['ta','தமிழ்','Tamil']];
 const LGK='myTrip.lang';
@@ -385,7 +387,7 @@ function linkAsk(email){openDlg(MODAL+`<h2>Link this device</h2><p class="note">
   ${F('lp','Password from your other device','','password','autocomplete="current-password" required')}<p class="note"><button type="button" class="ghost lnk" data-act="pwReset" data-em="${esc(email)}">Forgot it? Email me a reset link</button></p>
   <div class="acts"><button value="cancel" formnovalidate>Later</button><button class="pri" value="ok">Link</button></div>`,fd=>{const pw=fd.get('lp');
     fbSignIn(email,pw).then(async()=>{await setPassword(pw);save(true);await syncForce();toast('☁️ Linked. Your trips now sync.')},e=>{toast(cloudMsg(e.message));setTimeout(()=>linkAsk(email),300)})})}
-async function cloudWipe(){const d=await fs('GET',uPath());const ids=Object.keys(d&&d.fields&&d.fields.m?JSON.parse(d.fields.m.stringValue):{});
+async function cloudWipe(){await rcWipe();const d=await fs('GET',uPath());const ids=Object.keys(d&&d.fields&&d.fields.m?JSON.parse(d.fields.m.stringValue):{});
   for(const id of ids)await cDelTrip(id);await fs('DELETE',uPath());await fbAuth('delete',{idToken:await fbTok()})}
 const syncLine=()=>!cloudOn()?'':SYNCERR?(/REFRESH|TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED/.test(SYNCERR)?'Sign out and back in to keep syncing':SYNCERR==='OFFLINE'?'Offline. Will sync when you’re back online':'Sync problem. Tap to try again'):LASTSYNC?'Synced '+agoTxt(LASTSYNC):'Syncing…';
 const agoTxt=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
@@ -1120,7 +1122,7 @@ function acShow(el,L){acClose();if(!L.length)return;const par=el.offsetParent||d
   d.style.cssText=`left:${x}px;top:${el.offsetTop+el.offsetHeight+4}px;width:${w}px`;d._L=L;d._el=el;par.appendChild(d);ACEL=d;
   d.addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-i]');if(!b)return;e.preventDefault();acPick(el,L[+b.dataset.i])})}
 function acPick(el,g){acClose();el.value=g.label;const h=el.form&&el.form.querySelector(`input[name="${el.name}LL"]`);if(h)h.value=g.lat+','+g.lng;
-  if(el.id==='nearQ')nearPick({...g,q:g.label,full:g.label});else if(el.id==='homeQ'||el.id==='hq')homeSetS({q:g.label,lat:g.lat,lng:g.lng,label:g.label,full:g.full});else if(el.id==='plmust')planMust(g);}
+  if(el.id==='nearQ')nearPick({...g,q:g.label,full:g.label});else if(el.id==='homeQ'||el.id==='hq')homeSetS({q:g.label,lat:g.lat,lng:g.lng,label:g.label,full:g.full});else if(el.id==='plmust')planMust(g);else if(el.closest('#rcv'))RCX.pick(g);}
 document.addEventListener('input',e=>{const el=e.target;if(!AC_IDS.has(el.id))return;const h=el.form&&el.form.querySelector(`input[name="${el.name}LL"]`);if(h)h.value='';clearTimeout(ACT);const q=el.value.trim();
   if(q.length<3||/^[\d\s-]+$/.test(q)){acClose();ACQ++;return}ACT=setTimeout(async()=>{const my=++ACQ;let L=[];try{L=await acFetch(q)}catch(e){}if(my!==ACQ||document.activeElement!==el)return;acShow(el,L)},250)});
 document.addEventListener('focusout',e=>{if(AC_IDS.has(e.target.id))setTimeout(()=>{if(ACEL&&document.activeElement!==ACEL._el)acClose()},150)});
@@ -1189,8 +1191,8 @@ async function planMust(pk){const c=PLAN,i=$('#plmust');if(!c||!i)return;const q
   try{const L=await geoAll(q+', '+c.B.label.split(', ').slice(-1)[0]);const g=L[0]||(await geoAll(q))[0];if(!g){toast('Couldn’t find “'+q+'”. Try a city name.');i.disabled=false;return}
     c.must=[...(c.must||[]),{n:q.replace(/^./,m=>m.toUpperCase()),d:'',lat:g.lat,lng:g.lng,v:1e9}];if(c.skip)c.skip.delete(q);plRoute(c)}catch(e){toast('Couldn’t look that up. Check your connection.');i.disabled=false}}
 function plansHTML(){const L=(S.plans||[]).filter(x=>x.p.d2>=todayStr());if(!L.length)return'';
-  return`<div class="plans">${L.map(x=>`<div class="plan"><button type="button" class="plano" data-act="planOpen" data-id="${x.id}"><b>🗓️ ${esc(x.to)}</b><span class="note">${esc(dayName(x.p.d1))} – ${esc(dayName(x.p.d2))} · ${plRng(x.lo,x.hi,{cur:x.cur})}</span></button><button type="button" class="pri" data-act="planStart" data-id="${x.id}">Start</button><button type="button" class="ghost" data-act="planDel" data-id="${x.id}" aria-label="Delete plan">✕</button></div>`).join('')}</div>`}
-function planSave(){const c=PLAN;if(!c)return;const m=c.m[c.p.go];S.plans=(S.plans||[]).filter(x=>x.p.d2>=isoD(new Date(Date.now()-30*DAYMS))&&!(x.to===c.B.label&&x.p.d1===c.p.d1));
+  return`<div class="plans">${L.map(x=>`<div class="plan"><button type="button" class="plano" data-act="planOpen" data-id="${x.id}"><b>🗓️ ${esc(x.rc?x.rc.name:x.to)}</b><span class="note">${esc(dayName(x.p.d1))} – ${esc(dayName(x.p.d2))}${x.rc&&!x.hi?'':' · '+(x.rc?plM(x.hi,{cur:x.cur},1):plRng(x.lo,x.hi,{cur:x.cur}))}</span>${x.rc&&x.rc.by?`<span class="note"><span>Copied from</span> <span class="notr">${esc(x.rc.by)}</span></span>`:''}</button><button type="button" class="pri" data-act="planStart" data-id="${x.id}">Start</button><button type="button" class="ghost" data-act="planDel" data-id="${x.id}" aria-label="Delete plan">✕</button></div>`).join('')}</div>`}
+function planSave(){const c=PLAN;if(!c)return;const m=c.m[c.p.go];S.plans=(S.plans||[]).filter(x=>x.p.d2>=isoD(new Date(Date.now()-30*DAYMS))&&(x.rc||!(x.to===c.B.label&&x.p.d1===c.p.d1)));
   S.plans.push({id:uid(),p:{...c.p},to:c.B.label,lo:m.lo,hi:m.hi,cur:c.cur,ppl:m.ppl,route:(c.days||[]).flatMap((d,i)=>d.st.map(x=>({n:x.n,q:plQ(x,c),lat:+x.lat.toFixed(5),lng:+x.lng.toFixed(5),d:i+1})))});save();toast('Plan saved to your home screen');dlg.close();render()}
 function planPack(){const c=PLAN;if(!c||!c.gear)return;const n='Trip to '+c.B.label;packs().push({id:uid(),name:n,items:c.gear.map(t=>({id:uid(),t}))});save();toast('Saved “'+n+'” to your packing lists')}
 function visitsNear(lat,lng,r){const out=[];for(const t of S.trips){if(t.live)continue;const hit=t.stops.filter(s=>km([lat,lng],[s.lat,s.lng])<=r);if(hit.length)out.push({t,s:hit[0]})}
@@ -1331,13 +1333,13 @@ function partsOf(t){if(!t||!t.merged||t.merged.length<2||!t.stops.length)return 
   return P}
 const PARTC=['#ff5a1f','#2b7de9','#16a34a','#9b51e0','#e0a100','#d4281c'];
 function splitAsk(t){const P=partsOf(t);if(!P)return;ask('Separate this trip?',`“${t.name}” will go back to ${P.length} separate trips: ${P.map(p=>p.name).join(', ')}. Places and expenses go back to the trip they came from.`,'Separate',()=>{splitTrip(t);return})}
-function splitTrip(t){const P=partsOf(t);if(!P)return;const cp=x=>JSON.parse(JSON.stringify(x));const made=[];
+function splitTrip(t){const P=partsOf(t);if(!P)return;rcDrop(t);const cp=x=>JSON.parse(JSON.stringify(x));const made=[];
   for(const p of P){const m=cp(t.parts[p.i]||{});const o={...cp(t),...m,id:uid(),stops:cp(p.stops).map(x=>{delete x.pi;return x}),exp:cp(p.exp).map(x=>{delete x.pi;return x}),path:cp(p.path),live:undefined};
     delete o.merged;delete o.parts;o.name=m.name||p.name;o.start=(p.a||o.start).slice(0,10);o.end=(p.b||p.a||o.end).slice(0,10);made.push(o)}
   const i=S.trips.indexOf(t);S.trips.splice(i,1,...made);S.cur=made[0].id;dayF='all';openStop=null;save();dlg.open&&dlg.close();render(true);toast('Separated into '+made.length+' trips')}
 async function mergeTrips(ts,name,keep){const cur=ts[0].cur||'USD',cp=x=>JSON.parse(JSON.stringify(x));
-  const o={...cp(ts[0]),id:uid(),name,start:ts.map(t=>t.start).sort()[0],end:ts.map(t=>t.end).sort().pop(),stops:[],path:[],exp:[],cur,live:undefined,merged:ts.map(t=>t.name)};
-  o.parts=ts.map(t=>{const m=cp(t);delete m.stops;delete m.exp;delete m.path;delete m.live;return m});
+  const o={...cp(ts[0]),id:uid(),name,start:ts.map(t=>t.start).sort()[0],end:ts.map(t=>t.end).sort().pop(),stops:[],path:[],exp:[],cur,live:undefined,merged:ts.map(t=>t.name)};delete o.share;delete o.rc;
+  o.parts=ts.map(t=>{const m=cp(t);delete m.stops;delete m.exp;delete m.path;delete m.live;delete m.share;return m});
   for(const [pi,t] of ts.entries()){const idm={};for(const st of t.stops){const n={...cp(st),pi};if(keep){n.id=uid();idm[st.id]=n.id}o.stops.push(n)}
     o.path.push(...cp(t.path||[]));
     for(const e0 of t.exp){const e=cp(e0);e.pi=pi;e.cur=e.cur||t.cur||cur;if(e.stop&&idm[e.stop])e.stop=idm[e.stop];
@@ -1348,10 +1350,10 @@ async function mergeTrips(ts,name,keep){const cur=ts[0].cur||'USD',cp=x=>JSON.pa
   const ss=[];for(const st of o.stops){const l=ss[ss.length-1];if(l&&l.pi===st.pi&&km([l.lat,l.lng],[st.lat,st.lng])<0.15&&mins(l.e,st.s)<12*60){if(st.e>l.e)l.e=st.e;if(!l.name)l.name=st.name;o.exp.forEach(e=>{if(e.stop===st.id)e.stop=l.id});continue}ss.push(st)}o.stops=ss;
   const ms=[...new Set(ts.map(t=>t.mode||'car'))];o.mode=ms.length===1?ms[0]:ts[0].mode;
   const od=ts.every(t=>t.odo&&t.odo.end>t.odo.start)?ts.reduce((a,t)=>a+(t.odo.end-t.odo.start),0):0;o.odo=od?{start:ts[0].odo.start,end:+(ts[0].odo.start+od).toFixed(1)}:undefined;
-  if(!keep)S.trips=S.trips.filter(t=>!ts.includes(t));S.trips.push(o);return o}
+  if(!keep){ts.forEach(rcDrop);S.trips=S.trips.filter(t=>!ts.includes(t))}S.trips.push(o);return o}
 function delTrip(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
   ask('Delete the whole trip?','"'+t.name+'" and all its places, route and expenses will be removed. This cannot be undone.','Delete whole trip',()=>{
-  if(t.live)unwatch();t.exp.forEach(e=>e.rc&&delRc(e.id));S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
+  if(t.live)unwatch();t.exp.forEach(e=>e.rc&&delRc(e.id));rcDrop(t);S.trips=S.trips.filter(x=>x!==t);if(S.cur===id)S.cur=null;openStop=null;dayF='all';save();dlg.open&&dlg.close();render(true);toast('Trip deleted')})}
 function ask(title,msg,okLabel,fn){openDlg(MODAL+`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok" style="background:#d4281c;border-color:#d4281c">${esc(okLabel)}</button></div>`,()=>fn())}
 function repData(y){const trips=S.trips.filter(t=>!t.live&&(t.purpose||'personal')!=='personal'&&t.start.slice(0,4)===String(y)).sort((a,b)=>a.start<b.start?-1:1);
   const rows=trips.map(t=>{const mi=distOf(t).drive;const p=t.purpose;const rate=rateFor(y,p);const ex=t.exp.filter(e=>e.cat==='Parking'||e.cat==='Tolls').reduce((a,e)=>a+hv(e,t),0);
@@ -1483,12 +1485,12 @@ function startDlg(pre){pre=pre||{};
   <div class="tripOnly"${kind==='gig'?' hidden':''}>${F('name','Trip name',pre.name||'','text','placeholder="e.g. Weekend drive"')}<div class="two"><div><label for="f_mode">How are you travelling?</label>${modeSel('f_mode',S.lastMode||'car')}</div><div><label for="f_purp">Trip type</label><select id="f_purp" name="purp">${Object.entries(PURP).map(([k,v])=>`<option value="${k}"${k===(S.lastPurp||'personal')?' selected':''}>${v}</option>`).join('')}</select></div></div>${F('dest','Where to? (optional)',pre.dest||'','text','placeholder="Destination for navigation"')}
   ${withF([])}</div>
   <div class="two"><div class="tripOnly"${kind==='gig'?' hidden':''}>${F('people','People travelling',pre.people||S.lastPeople||EST().people,'number','min="1" step="1" inputmode="numeric"')}<label for="f_budget">Budget for this trip <span class="note">(optional)</span></label><input id="f_budget" name="budget" type="number" min="0" step="1" inputmode="decimal" placeholder="e.g. 500" value="${pre.budget||''}"></div><div><label for="f_nav">Navigate with</label><select id="f_nav" name="nav">${Object.entries(NAV).map(([k,v])=>`<option value="${k}"${(S.nav||'google')===k?' selected':''}>${v}</option>`).join('')}</select></div></div>
-  <div class="two"><div>${curSel(S.lastCur||guessCur(),'cur','f_cur','Home currency (totals)')}</div><div>${F('odoS','Odometer (optional)','','number','min="0" step="0.1"')}</div></div>
+  <div class="two"><div>${curSel(pre.cur||S.lastCur||guessCur(),'cur','f_cur','Home currency (totals)')}</div><div>${F('odoS','Odometer (optional)','','number','min="0" step="0.1"')}</div></div>
   <p class="note">Your starting point is saved now. Tap <b>Pause here</b> whenever you stop, and log spending as you go. Changing from car to flight, ship or anything else? Switch it on the recording card. Navigation opens only for car, bus, bike and walking.</p>
   <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">${kind==='gig'?'Start shift':'Start trip'}</button></div>`,fd=>{
     const v=Object.fromEntries(fd);const gig=v.kind==='gig',ga=fd.getAll('gapp');if(gig&&!ga.length){toast('Pick at least one app');return false}S.lastKind=v.kind;S.nav=v.nav;S.lastCur=v.cur;if(!gig){S.lastMode=v.mode;S.lastPurp=v.purp}else{S.lastGigApps=ga;v.mode='car';v.purp='business';v.people=1;v.budget=0;v.with='';v.name=ga.map(gName).join(' + ')+' shift'}const d=todayStr();
-    const t={id:uid(),name:v.name.trim()||'Trip '+d,start:d,end:d,cur:v.cur.toUpperCase().trim()||'USD',minMin:0,stops:[],path:[],exp:[],mode:v.mode,purpose:v.purp||'personal',people:Math.max(1,+v.people||1,parseWith(v.with).length+1),budget:Math.max(0,+v.budget||0),with:parseWith(v.with),...(pre.route&&pre.route.length&&!gig?{plan:pre.route}:{}),...(gig?{gig:{apps:ga,goal:+v.goal||0,pay:[],brk:[]}}:{}),live:{cur:v.cur.toUpperCase().trim()||'USD',since:Date.now(),dest:v.dest.trim(),stop:null,mode:v.mode}};if(+v.odoS)t.odo={start:+v.odoS,end:0};t.began=Date.now();S.lastPeople=t.people;
-    S.trips.push(t);S.cur=t.id;dayF='all';tab='stops';save();render(true);openNav(t);watch();
+    const t={id:uid(),name:v.name.trim()||'Trip '+d,start:d,end:d,cur:v.cur.toUpperCase().trim()||'USD',minMin:0,stops:[],path:[],exp:[],mode:v.mode,purpose:v.purp||'personal',people:Math.max(1,+v.people||1,parseWith(v.with).length+1),budget:Math.max(0,+v.budget||0),with:parseWith(v.with),...(pre.route&&pre.route.length&&!gig?{plan:pre.route}:{}),...(pre.rc&&!gig&&pre.rc.tot?{rc:pre.rc}:{}),...(gig?{gig:{apps:ga,goal:+v.goal||0,pay:[],brk:[]}}:{}),live:{cur:v.cur.toUpperCase().trim()||'USD',since:Date.now(),dest:v.dest.trim(),stop:null,mode:v.mode}};if(+v.odoS)t.odo={start:+v.odoS,end:0};t.began=Date.now();S.lastPeople=t.people;
+    S.trips.push(t);S.cur=t.id;dayF='all';tab='stops';if(t.rc&&t.rc.cur!==t.cur)getRate(t.rc.cur,t.cur).then(k=>{t.rc.tot=Math.round(t.rc.tot*k);t.rc.cur=t.cur;save()},()=>{delete t.rc;save()});save();render(true);openNav(t);watch();
     stopHere(t,'Start').then(s=>{if(s){s.e=s.s;save();render()}})});
 }
 async function pauseHere(){const t=liveTrip();if(!t||t.live.stop)return;const s=await stopHere(t);if(s){t.live.stop=s.id;openStop=s.id;save();render();scrollToStop(s.id);toast('Stop saved. Add what you spent here.')}}
@@ -1530,7 +1532,7 @@ function summary(t){const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const by={};t.exp
   if(curP)tl+=pFoot(curP);
   openDlg(`<button value="cancel" formnovalidate class="mapx">Close</button><div id="smap" role="region" aria-label="Map of the whole trip"></div><h2>${esc(t.name)}</h2><p class="note">${esc(dayName(t.start))}${multi?' to '+esc(dayName(t.end)):''} · ${st.length} places${(t.people||1)>1?' · '+t.people+' people':''}${t.began&&t.ended?' · '+dur(Math.round((t.ended-t.began)/60000)):''}${t.live?' · recording now':''}</p>
   ${(t.with||[]).length?`<p style="margin:6px 0 0">👥 With ${esc(t.with.join(', '))}</p>`:''}<div class="tot3"><div><b>${fmtD(distOf(t).v)}</b><span>driven</span></div><div><b>${money(tot,t)}</b><span>spent${(t.people||1)>1?' · '+money(tot/t.people,t)+' each':''}</span></div><div><b>${(()=>{const m=P?P.reduce((a,p)=>a+(p.mins||0),0):t.began&&t.ended?Math.round((t.ended-t.began)/6e4):st.length>1?mins(st[0].s,st[st.length-1].e):0;return m?dur(m):'–'})()}</b><span>on the road</span></div></div>
-  ${t.gig?gigTripHTML(t):''}${budgetHTML(t,tot)}${replayCard(t)}<div class="tl2">${tl||'<p class="note">No places yet.</p>'}</div>
+  ${t.gig?gigTripHTML(t):''}${t.rc&&!t.live?rcCompare(t,tot):budgetHTML(t,tot)}${replayCard(t)}${rcCard(t)}<div class="tl2">${tl||'<p class="note">No places yet.</p>'}</div>
   <details class="more"><summary>📊 Spending and fuel details</summary>${splitHTML(t,tot)}
   <h3 style="margin-top:20px">Spending by category <span class="note">(${esc(t.cur)})</span></h3>
   ${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${money(v,t)}${(t.people||1)>1?`<br><small class="note">${money(v/t.people,t)} each</small>`:''}</span></div>`).join('')||'<p class="note">No expenses logged.</p>'}
@@ -1545,10 +1547,26 @@ function replayCard(t){if(t.live||t.gig)return'';const st=t.stops.filter(s=>numb
   const k=Math.cos(p[0][0]*Math.PI/180),n=Math.ceil(p.length/120);p=p.filter((q,i)=>i%n===0||i===p.length-1);const xs=p.map(q=>q[1]*k),ys=p.map(q=>-q[0]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0,z=Math.min(56/(w||1e-9),96/(h||1e-9));
   const d=xs.map((x,i)=>((x-x0-w/2)*z+46).toFixed(1)+','+((ys[i]-y0-h/2)*z+66).toFixed(1)).join(' ');
   return`<div class="rpcard"><svg viewBox="0 0 92 132" aria-hidden="true"><rect width="92" height="132" rx="12" fill="#2b3b4b"/><polyline points="${d}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${d}" fill="none" stroke="#ff5a1f" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg><div><b>Your trip is a movie</b><p>A short video of your route, your stops and what it cost.</p><button type="button" class="pri" data-act="replay" data-id="${esc(t.id)}">🎬 Make my replay</button></div></div>`}
-let RPJS=null,RPX=null;
-function replayOpen(t){if(!t)return;const go=()=>{if(!RPX)RPX=window.tripReplay({get S(){return S},get LANG(){return LANG},APP_VER,PAGE,PARTC,LOC,U,trS,hv,km,hm,mins,dur,dayName,numbering,distOf,isNative,openDlg,toast,save});RPX.open(t)};if(RPX)return go();
-  RPJS=RPJS||new Promise((ok,no)=>{const s=document.createElement('script');s.src='replay.js?v='+APP_VER;s.onload=ok;s.onerror=()=>{s.remove();RPJS=null;no()};document.head.append(s)});
-  RPJS.then(go,()=>toast('Couldn’t open the replay. Check your connection.'))}
+const JSL={};const lazyJs=f=>JSL[f]=JSL[f]||new Promise((ok,no)=>{const s=document.createElement('script');s.src=f+'?v='+APP_VER;s.onload=ok;s.onerror=()=>{s.remove();delete JSL[f];no(new Error('OFFLINE'))};document.head.append(s)});
+let RPX=null;
+async function replayGet(){if(!RPX){await lazyJs('replay.js');RPX=RPX||window.tripReplay({get S(){return S},get LANG(){return LANG},APP_VER,PAGE,PARTC,LOC,U,trS,hv,km,hm,mins,dur,dayName,numbering,distOf,isNative,openDlg,toast,save})}return RPX}
+function replayOpen(t){if(!t)return;replayGet().then(x=>x.open(t),()=>toast('Couldn’t open the replay. Check your connection.'))}
+/* ---------- Real Cost: share what a trip cost, copy a friend's trip (realcost.js) ---------- */
+let RCX=null;
+async function rcGet(){if(!RCX){await lazyJs('realcost.js');RCX=RCX||window.realCost({get S(){return S},APP_VER,PAGE,LOC,U,KU,V,trS,hv,km,mins,dayName,isoD,pDate,DAYMS,numbering,distOf,isNative,openDlg,toast,save,esc,money,uid,fs,FS,FBKEY:FB.key,cloudOn,osm,geoAll,whose,ask,dlg,render,todayStr,replay:()=>RPX})}return RCX}
+const whose=(by,n)=>!by?n:LANG==='en'?possess(by)+' '+n:by+' · '+n;
+const rcFail=()=>toast('Couldn’t open that. Check your connection.');
+function rcCard(t){if(t.live||t.gig||!t.exp.some(e=>hv(e,t)>0)||!replayCard(t))return'';
+  return`<div class="rccard"><span aria-hidden="true">🔗</span><div><b>Share the real cost</b><p>${t.share?'The link is on. Friends can see this trip.':'Friends see your route and what it cost, and can copy it as their own plan.'}</p><button type="button" data-act="rcShare" data-id="${esc(t.id)}">${t.share?'Manage the link':'Share the real cost'}</button></div></div>`}
+function rcCompare(t,tot){const B=+t.rc.tot||0;if(!B)return budgetHTML(t,tot);const d=B-tot;
+  return`<div class="bud" style="padding:12px"><div class="note"><span>Copied from</span> <span class="notr">${esc(whose(t.rc.by,t.rc.name))}</span></div><div class="rccmp"><div><span>Plan</span><b>${money(B,t)}</b></div><div><span>You spent</span><b>${money(tot,t)}</b></div></div><div class="budb"><i style="width:${Math.min(100,tot/B*100).toFixed(1)}%;background:${d<0?'#d4281c':'#16a34a'}"></i></div><b style="color:${d<0?'#d4281c':'#16a34a'}">${Math.abs(d)<.005?'Right on plan':d>0?money(d,t)+' less than planned':money(-d,t)+' more than planned'}</b></div>`}
+/* a link must not outlive its trip: remember it until the cloud copy is gone */
+function rcDrop(t){if(t.share){S.rcDel=[...new Set([...(S.rcDel||[]),t.share.id])];delete t.share;setTimeout(rcFlush,0)}}
+function rcFlush(){if((S.rcDel||[]).length&&cloudOn())rcGet().then(x=>x.flush()).catch(()=>{})}
+async function rcWipe(){const tok=await fbTok();let r;try{r=await fetch(FS.slice(0,-1)+':runQuery',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'shares'}],where:{fieldFilter:{field:{fieldPath:'o'},op:'EQUAL',value:{stringValue:S.cloud.uid}}}}})})}catch(e){throw new Error('OFFLINE')}
+  if(r.status===403)return;if(!r.ok)throw new Error('HTTP'+r.status);for(const x of await r.json())if(x.document)await fs('DELETE','shares/'+x.document.name.split('/').pop())}
+function rcLink(){const m=/^#trip=([a-z0-9]{20})$/.exec(location.hash);if(m)rcGet().then(x=>x.view(m[1]),rcFail)}
+addEventListener('hashchange',rcLink);
 let smap=null;
 function tripMap(t){const el=document.getElementById('smap');if(!el)return;if(smap){smap.remove();smap=null}
   smap=L.map(el,{zoomControl:true,attributionControl:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(smap);
@@ -1609,7 +1627,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     clearPath:()=>ask('Clear the route line?','The route line for this trip will be removed. Places and expenses stay.','Clear route',()=>{t.path=[];save();render()}),
     delTrip:()=>delTrip(t.id),delTripId:()=>delTrip(b.dataset.id),
     editTripId:()=>{const x=S.trips.find(y=>y.id===b.dataset.id);x&&tripDlg(x)},
-    replay:()=>replayOpen(S.trips.find(x=>x.id===b.dataset.id)),rpPlay:()=>RPX.play(),rpSw:()=>RPX.sw(b),rpSave:()=>RPX.save(),rpShare:()=>RPX.share(),
+    replay:()=>replayOpen(S.trips.find(x=>x.id===b.dataset.id)),rcShare:()=>Promise.all([rcGet(),replayGet()]).then(([x])=>x.share(S.trips.find(y=>y.id===b.dataset.id)),rcFail),rpPlay:()=>RPX.play(),rpSw:()=>RPX.sw(b),rpSave:()=>RPX.save(),rpShare:()=>RPX.share(),
     focusPl:()=>{const pd=form.querySelector(`.pdet[data-for="${b.dataset.id}"]`);if(pd){form.querySelectorAll('.pdet').forEach(x=>{if(x!==pd)x.hidden=true});pd.hidden=!pd.hidden;form.querySelectorAll('.pl2').forEach(x=>x.setAttribute('aria-expanded',x===b&&!pd.hidden))}
       if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();if(!pd)document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
     modeF:()=>tripsDlg(b.dataset.m),
@@ -1621,8 +1639,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     planSkip:()=>{const c=PLAN;if(!c)return;(c.skip=c.skip||new Set()).add(b.dataset.n);plRoute(c)},planMust:()=>planMust(),
     planNew:planDlg,planEdit:planDlg,planPro:()=>{if(PLAN){form.innerHTML=PAGE+planHTML(PLAN);plMore(PLAN)}},planSave,planPack,
     planGo:()=>{if(!PLAN)return;PLAN.p={...PLAN.p,go:b.dataset.go};S.plan={...PL(),go:b.dataset.go};save();form.innerHTML=PAGE+planHTML(PLAN);plMore(PLAN)},
-    planOpen:()=>{const x=(S.plans||[]).find(y=>y.id===b.dataset.id);if(x)planRun(x.p)},
-    planStart:()=>{const x=(S.plans||[]).find(y=>y.id===b.dataset.id);if(!x)return;if(liveTrip()){toast('Stop the trip you’re recording first');return}startDlg({name:'Trip to '+x.to,dest:x.to,budget:Math.round(x.hi),people:x.ppl,route:x.route})},
+    planOpen:()=>{const x=(S.plans||[]).find(y=>y.id===b.dataset.id);if(x&&x.rc)rcGet().then(y=>y.edit(x),rcFail);else if(x)planRun(x.p)},
+    planStart:()=>{const x=(S.plans||[]).find(y=>y.id===b.dataset.id);if(!x)return;if(liveTrip()){toast('Stop the trip you’re recording first');return}startDlg({name:x.rc?x.rc.name:'Trip to '+x.to,dest:x.to,budget:Math.round(x.hi),people:x.ppl,route:x.route,cur:x.rc?x.cur:'',rc:x.rc?{by:x.rc.by,name:x.rc.name,tot:x.hi,cur:x.cur}:null})},
     planDel:()=>{const x=(S.plans||[]).find(y=>y.id===b.dataset.id);ask('Delete this plan?','Your plan for '+(x?x.to:'')+' will be removed.','Delete',()=>{S.plans=(S.plans||[]).filter(y=>y.id!==b.dataset.id);save();render()})},
     nearGo:()=>{const q=$('#nearQ').value.trim();if(q)nearSet(q)},
     nearMe:async()=>{const box=$('#near');box.innerHTML='<p class="note">Getting your location…</p>';try{const c=await here();let label='your location';try{const r=await osm(`reverse?lat=${c.latitude}&lon=${c.longitude}&zoom=10`);const a=r.address||{};label=a.city||a.town||a.village||a.county||label}catch(e){}
@@ -1834,7 +1852,7 @@ function codeDlg(code,lead){const txt=`myTrip recovery code\n\nSign in with: ${C
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(CK&&!liveTrip()&&hidAt&&Date.now()-hidAt>5*60e3)location.reload()});
 /* back button / back swipe: close sheet, leave trip, or ask before exiting */
 let exitAsk=false;
-function handleBack(){if(document.getElementById('lock'))return;if(dlg.open&&exitAsk){exitAsk=false;dlg.close();return}exitAsk=false;
+function handleBack(){if(RCX&&RCX.back())return;if(document.getElementById('lock'))return;if(dlg.open&&exitAsk){exitAsk=false;dlg.close();return}exitAsk=false;
   if(goBack())return;
   exitAsk=true;openDlg(`<h2>Exit myTrip?</h2><p class="note">${liveTrip()?'Your trip keeps its stops and expenses. Open myTrip again to keep recording.':'Your trips are saved on this phone.'}</p><div class="acts"><button value="cancel" formnovalidate>Stay</button><button class="pri" value="ok">Exit</button></div>`,()=>{exitAsk=false;
     const A=window.Capacitor?.Plugins?.App;if(isNative()&&A)A.exitApp();else{leaving=true;history.go(-2)}})}
@@ -1843,7 +1861,8 @@ function backSetup(){const A=window.Capacitor?.Plugins?.App;
   if(isNative()&&A&&A.addListener){A.addListener('backButton',()=>handleBack());return}
   try{history.pushState({mt:1},'');addEventListener('popstate',()=>{if(leaving)return;history.pushState({mt:1},'');handleBack()})}catch(e){}}
 backSetup();
-function start(){if(!S.trialStart){S.trialStart=Date.now();save(true)}setTimeout(()=>{if(!dlg.open)trialNag()},2200);setTimeout(()=>checkUpdate(false),1500);syncStart();keepIn();proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true)}
+function start(){if(!S.trialStart){S.trialStart=Date.now();save(true)}setTimeout(()=>{if(!dlg.open)trialNag()},2200);setTimeout(()=>checkUpdate(false),1500);syncStart();keepIn();proRefresh();proPrice();const lt=liveTrip();S.cur=lt?lt.id:null;if(lt)watch();render(true);rcFlush();if(localStorage.getItem('myTrip.rcPlan'))rcGet().then(x=>x.take()).catch(()=>{})}
+rcLink();
 document.addEventListener('click',e=>{if(!isNative())return;const a=e.target.closest('a[target=_blank]');if(a&&/^https:/.test(a.href)){e.preventDefault();location.href=a.href}},true);
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 splash(async()=>{if(ENC){if(await autoUnlock())start();else lockScreen()}else if(!S.noAcct)welcomeScreen();else start()});
