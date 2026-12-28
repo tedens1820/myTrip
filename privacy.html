@@ -16,15 +16,19 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px
 <body>
 <main>
 <h1>myTrip privacy policy</h1>
-<p class="mut">Effective 13 December 2026</p>
+<p class="mut">Effective 28 December 2026</p>
 
-<p><b>In short:</b> your myTrip account lets you use the same trips on your phone, tablet and computer. Your trips are stored on your devices and in your private account storage on Google Firebase. There are no ads and no analytics, and we never sell or share your data.</p>
+<p><b>In short:</b> your myTrip account lets you use the same trips on your phone, tablet and computer. Your trips are stored on your devices and in your private account storage on Google Firebase. There are no ads and no analytics, we never sell your data, and a trip is shared only if you choose to send a link to it.</p>
 
 <h2>What myTrip stores, and where</h2>
 <p><b>Your account.</b> When you sign up, your email address and password are handled by Google Firebase Authentication so you can sign in on any device. We never see your password. Firebase may email you, for example a password reset link you ask for.</p>
 <p><b>Your trips.</b> Trips (places you stopped, the route, expenses, budgets, people and notes), packing lists, vehicle details and app settings are saved on your device and copied to your private account storage in Google Cloud Firestore, so they appear on every device you sign in to. Security rules allow only your signed-in account to read or write this data. It is sent over encrypted connections (HTTPS) and stored encrypted by Google. On each device, myTrip also keeps an encrypted local copy that only your password can unlock.</p>
 <p><b>Kept only on your device:</b> receipt photos and your emergency profile. They are not uploaded.</p>
-<p>We use this data only to run the app for you. We don't use it for advertising, and we don't sell or share it. Backups are files you choose to create and keep yourself.</p>
+<p>We use this data only to run the app for you. We don't use it for advertising, we don't sell it, and we share it with no one except through a link you create. Backups are files you choose to create and keep yourself.</p>
+
+<h2>Trips you choose to share</h2>
+<p>Nothing is shared unless you tap <b>Share link</b> on a finished trip. myTrip then puts a separate copy of that trip in Google Cloud Firestore, and anyone who has the link can open it without an account. The copy holds the trip's name, month and length, the number of people, your display name, the route, the places you left switched on, and what the trip cost by category, unless you switch the cost off. The names of the people who came are included only if you switch that on. “Hide where I live” is on by default and leaves out the part of the route near your home. Notes and receipt photos are never included.</p>
+<p>You can turn a link off at any time, which deletes the shared copy. Deleting the trip or your account deletes it too. If a friend has already copied the trip into their own plans, their copy stays with them.</p>
 
 <h2>Permissions</h2>
 <ul>
