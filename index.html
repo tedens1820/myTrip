@@ -167,6 +167,9 @@ details summary{cursor:pointer;font-weight:600;margin:14px 0 6px}
 .phead{display:flex;align-items:center;gap:8px;margin:16px 0 2px;padding:8px 10px;background:var(--card);border-left:4px solid;border-radius:10px}.pchip{color:#fff;font:800 11px Archivo,Inter,sans-serif;letter-spacing:.04em;padding:2px 8px;border-radius:10px}
 .pfoot{display:flex;justify-content:space-between;gap:8px;margin:6px 0 0;padding:8px 10px;border-left:4px solid;background:var(--card);border-radius:10px;font-size:14px}
 .pbrk{display:flex;align-items:center;gap:8px;margin:14px 0 4px;color:var(--mut);font-size:13px;white-space:nowrap}.pbrk:before,.pbrk:after{content:"";flex:1;border-top:2px dashed var(--line)}
+.rpcard{display:flex;gap:14px;align-items:center;background:#16181b;color:#fff;border-radius:18px;padding:12px;margin:16px 0}:root[data-theme=dark] .rpcard{background:#262c33}.rpcard svg{width:84px;flex:none}.rpcard>div{flex:1}.rpcard b{font:800 20px/1.15 Archivo,Inter,sans-serif}.rpcard p{margin:5px 0 12px;font-size:14px;line-height:1.4;color:#c3cad1}.rpcard button{width:100%}
+.rpv{position:relative;background:#16181b;border-radius:18px;margin-top:12px;padding:12px;display:grid;place-items:center}.rpv canvas{display:block;height:min(56vh,520px);aspect-ratio:9/16;border-radius:12px;background:#1c2a37}#rpP{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;border-radius:18px;display:grid;place-items:center}#rpP[hidden]{display:none}#rpP span{width:66px;height:66px;border-radius:50%;background:#fff;color:#ff5a1f;display:grid;place-items:center;font-size:26px;padding-left:5px}#rpP.on span{opacity:0}
+.rpsw{width:100%;display:flex;justify-content:space-between;align-items:center;gap:14px;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 0;min-height:60px}.rpsw b{display:block;font-weight:600}.rpsw small{color:var(--mut);font-size:14px;font-weight:400}.rpsw i{flex:none;width:48px;height:28px;border-radius:99px;background:#8b949e;position:relative}.rpsw i:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff}.rpsw[aria-checked=true] i{background:var(--acc)}.rpsw[aria-checked=true] i:after{inset-inline-start:23px}
 .addb{width:100%;margin-top:12px}dialog.page{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .tacts{display:flex;gap:2px;justify-content:flex-end;margin-top:4px}.tacts button{min-height:36px;padding:0 8px;font-size:16px}
 #backT{display:none;border:0;background:none;color:var(--acc);font:700 30px/1 Inter,sans-serif;padding:0 8px 4px 0;min-height:40px;margin-right:-4px}body.intrip #backT,body.pageopen #backT{display:block}
@@ -210,7 +213,7 @@ details.more{margin-top:16px;border:1px solid var(--line);border-radius:14px;pad
 {
 // Gentle mouse-wheel zoom: about half a level per notch instead of 2-3.
 if(window.L)L.Map.mergeOptions({wheelPxPerZoomLevel:220,wheelDebounceTime:60,zoomSnap:0.25,zoomDelta:0.5});
-const KEY='myTrip.v1';const APP_VER='2026.12.27.1';
+const KEY='myTrip.v1';const APP_VER='2026.12.28.1';
 // ---- Languages: translates the screen as it is drawn; translations live in lang/xx.json ----
 const LANGS=[['ar','العربية','Arabic'],['zh','简体中文','Chinese'],['en','English','English'],['fr','Français','French'],['de','Deutsch','German'],['hi','हिन्दी','Hindi'],['pt','Português','Portuguese'],['es','Español','Spanish'],['ta','தமிழ்','Tamil']];
 const LGK='myTrip.lang';
@@ -1527,7 +1530,7 @@ function summary(t){const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const by={};t.exp
   if(curP)tl+=pFoot(curP);
   openDlg(`<button value="cancel" formnovalidate class="mapx">Close</button><div id="smap" role="region" aria-label="Map of the whole trip"></div><h2>${esc(t.name)}</h2><p class="note">${esc(dayName(t.start))}${multi?' to '+esc(dayName(t.end)):''} · ${st.length} places${(t.people||1)>1?' · '+t.people+' people':''}${t.began&&t.ended?' · '+dur(Math.round((t.ended-t.began)/60000)):''}${t.live?' · recording now':''}</p>
   ${(t.with||[]).length?`<p style="margin:6px 0 0">👥 With ${esc(t.with.join(', '))}</p>`:''}<div class="tot3"><div><b>${fmtD(distOf(t).v)}</b><span>driven</span></div><div><b>${money(tot,t)}</b><span>spent${(t.people||1)>1?' · '+money(tot/t.people,t)+' each':''}</span></div><div><b>${(()=>{const m=P?P.reduce((a,p)=>a+(p.mins||0),0):t.began&&t.ended?Math.round((t.ended-t.began)/6e4):st.length>1?mins(st[0].s,st[st.length-1].e):0;return m?dur(m):'–'})()}</b><span>on the road</span></div></div>
-  ${t.gig?gigTripHTML(t):''}${budgetHTML(t,tot)}<div class="tl2">${tl||'<p class="note">No places yet.</p>'}</div>
+  ${t.gig?gigTripHTML(t):''}${budgetHTML(t,tot)}${replayCard(t)}<div class="tl2">${tl||'<p class="note">No places yet.</p>'}</div>
   <details class="more"><summary>📊 Spending and fuel details</summary>${splitHTML(t,tot)}
   <h3 style="margin-top:20px">Spending by category <span class="note">(${esc(t.cur)})</span></h3>
   ${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="bar"><span>${esc(c)}</span><i style="width:${(v/mx*100).toFixed(1)}%"></i><span>${money(v,t)}${(t.people||1)>1?`<br><small class="note">${money(v/t.people,t)} each</small>`:''}</span></div>`).join('')||'<p class="note">No expenses logged.</p>'}
@@ -1537,6 +1540,15 @@ function summary(t){const tot=t.exp.reduce((a,e)=>a+hv(e,t),0);const by={};t.exp
 
   <p class="note" style="margin-top:14px">Distance without odometer readings is measured between the spots you paused and wherever the app was open, so it can run short. Importing your Google Timeline for these dates fills in the real road.</p></details>
   <div class="acts"><button type="button" class="danger" data-act="delTripId" data-id="${esc(t.id)}" style="margin-right:auto">🗑️ Delete</button><button type="button" data-act="editTripId" data-id="${esc(t.id)}">✏️ Edit trip</button><button type="button" data-act="import">Import Timeline</button>${P?`<button type="button" data-act="splitTrip" data-id="${esc(t.id)}">Separate trips</button>`:''}<button class="pri" value="cancel">Close</button></div>`,null,'full');setTimeout(()=>tripMap(t),60)}
+/* ---------- Trip Replay (the video itself is made by replay.js) ---------- */
+function replayCard(t){if(t.live||t.gig)return'';const st=t.stops.filter(s=>numbering(t)[s.id]).map(s=>[s.lat,s.lng]);let p=t.path.length>1?t.path:st;if(p.length<2||!p.some(q=>km(p[0],q)>.4))return'';
+  const k=Math.cos(p[0][0]*Math.PI/180),n=Math.ceil(p.length/120);p=p.filter((q,i)=>i%n===0||i===p.length-1);const xs=p.map(q=>q[1]*k),ys=p.map(q=>-q[0]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0,z=Math.min(56/(w||1e-9),96/(h||1e-9));
+  const d=xs.map((x,i)=>((x-x0-w/2)*z+46).toFixed(1)+','+((ys[i]-y0-h/2)*z+66).toFixed(1)).join(' ');
+  return`<div class="rpcard"><svg viewBox="0 0 92 132" aria-hidden="true"><rect width="92" height="132" rx="12" fill="#2b3b4b"/><polyline points="${d}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${d}" fill="none" stroke="#ff5a1f" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg><div><b>Your trip is a movie</b><p>A short video of your route, your stops and what it cost.</p><button type="button" class="pri" data-act="replay" data-id="${esc(t.id)}">🎬 Make my replay</button></div></div>`}
+let RPJS=null,RPX=null;
+function replayOpen(t){if(!t)return;const go=()=>{if(!RPX)RPX=window.tripReplay({get S(){return S},get LANG(){return LANG},APP_VER,PAGE,PARTC,LOC,U,trS,hv,km,hm,mins,dur,dayName,numbering,distOf,isNative,openDlg,toast,save});RPX.open(t)};if(RPX)return go();
+  RPJS=RPJS||new Promise((ok,no)=>{const s=document.createElement('script');s.src='replay.js?v='+APP_VER;s.onload=ok;s.onerror=()=>{s.remove();RPJS=null;no()};document.head.append(s)});
+  RPJS.then(go,()=>toast('Couldn’t open the replay. Check your connection.'))}
 let smap=null;
 function tripMap(t){const el=document.getElementById('smap');if(!el)return;if(smap){smap.remove();smap=null}
   smap=L.map(el,{zoomControl:true,attributionControl:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(smap);
@@ -1597,6 +1609,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act],[data
     clearPath:()=>ask('Clear the route line?','The route line for this trip will be removed. Places and expenses stay.','Clear route',()=>{t.path=[];save();render()}),
     delTrip:()=>delTrip(t.id),delTripId:()=>delTrip(b.dataset.id),
     editTripId:()=>{const x=S.trips.find(y=>y.id===b.dataset.id);x&&tripDlg(x)},
+    replay:()=>replayOpen(S.trips.find(x=>x.id===b.dataset.id)),rpPlay:()=>RPX.play(),rpSw:()=>RPX.sw(b),rpSave:()=>RPX.save(),rpShare:()=>RPX.share(),
     focusPl:()=>{const pd=form.querySelector(`.pdet[data-for="${b.dataset.id}"]`);if(pd){form.querySelectorAll('.pdet').forEach(x=>{if(x!==pd)x.hidden=true});pd.hidden=!pd.hidden;form.querySelectorAll('.pl2').forEach(x=>x.setAttribute('aria-expanded',x===b&&!pd.hidden))}
       if(!smap)return;const m=smap._pins[b.dataset.id];if(m){smap.setView(m.getLatLng(),Math.max(smap.getZoom(),14));m.openTooltip();if(!pd)document.getElementById('smap').scrollIntoView({behavior:'smooth',block:'start'})}},
     modeF:()=>tripsDlg(b.dataset.m),
